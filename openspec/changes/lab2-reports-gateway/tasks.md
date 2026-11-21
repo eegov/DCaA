@@ -1,0 +1,39 @@
+# Tasks
+
+## 1. Многомодульная структура
+
+- [ ] 1.1 До переноса кода: `guard.js` охраняет changelog в `students/src/main/resources/db/changelog/` и ищет влитые changeset в dev по старому и новому пути; `pre-merge-commit` сравнивает пути по glob-шаблонам из design.md; ручная проверка после 1.2: `guard.js` отклоняет Edit `students/src/main/resources/db/changelog/001-create-students.sql`, пробное вливание `chore/*` с правкой `students/src/` отклоняется хуком
+- [ ] 1.2 Корневой `pom.xml` становится агрегатором (`packaging pom`, модули `students`, `reports`, `gateway`), enforcer и failsafe в корне, `workingDirectory` для `spring-boot-maven-plugin` в `pluginManagement`; `src/` переносится в `students/src/` через `git mv`, у `students/pom.xml` прежние зависимости и `finalName`; `./mvnw verify` проходит, `StudentApiIT`, `MigrationIT`, `StudentTest` зелёные без правок тестов
+- [ ] 1.3 Документы обвязки следуют за путями: `CLAUDE.md`, `docs/harness.md`, `.claude/agents/reviewer.md`, скилл `code-review`; `grep -rn "src/"` вне `openspec/changes/archive` не находит устаревших путей
+
+## 2. Сервис отчётов
+
+- [ ] 2.1 Модуль `reports` (webmvc, jdbc, postgresql; `spring-boot-starter-liquibase` и Testcontainers в scope test, test resource `../students/src/main/resources` с include `db/**` плюс `src/test/resources`), `server.port: 8082`, тот же `.env` и datasource, что у `students`, без Liquibase в runtime; `./mvnw -pl reports -am compile` проходит, `mvn dependency:tree -pl reports` не показывает Liquibase в scope compile или runtime
+- [ ] 2.2 `GET /api/reports/students` на `JdbcClient`: все студенты по `id` со всеми полями; `ReportApiIT` на схеме из changelog студентов покрывает сценарии «Отчёт по студентам» (активные и отчисленные, порядок, поля), «Пустая БД», «Старт сервиса отчётов» (в схеме только `students` и таблицы Liquibase), «Изменяющий запрос» (405, записи не изменились)
+- [ ] 2.3 Сценарий «Изменения видны сразу»: ручная проверка на запущенных `students` и `reports`: после приёма и отчисления через сервис студентов отчёт без перезапуска показывает новую запись со статусом `EXPELLED`; результат записан в эту задачу
+
+## 3. Шлюз
+
+- [ ] 3.1 Модуль `gateway`: BOM Spring Cloud 2025.1.4, `spring-cloud-starter-gateway-server-webmvc`, `server.port: 8080`, маршруты `/api/students`, `/api/students/**` и `/api/reports/**` под `spring.cloud.gateway.server.webmvc.routes` с адресами из `STUDENTS_URL` и `REPORTS_URL`, `trusted-proxies` для `X-Forwarded-*`; `./mvnw -pl gateway -am compile` проходит
+- [ ] 3.2 `GatewayRoutingTest` с заглушками на `HttpServer`: метод, путь, query, тело и статус доходят без изменений для обоих маршрутов, до заглушки доходит `X-Forwarded-Host`, 404 и 409 с `application/problem+json` возвращаются как есть, неизвестный путь даёт 404 и не доходит до заглушек; тест проходит в `./mvnw -pl gateway test` без Docker
+- [ ] 3.3 `students`: `server.forward-headers-strategy: framework`; новый тест в `StudentApiIT`: `POST /api/students` с `X-Forwarded-Host: localhost:8080` даёт `Location` `http://localhost:8080/api/students/{id}`; прежний тест на `Location` без заголовков проходит
+
+## 4. Запуск
+
+- [ ] 4.1 `students` на `server.port: 8081`; `Dockerfile` с `ARG MODULE` и кешем зависимостей; `compose.yaml`: `students`, `reports`, `gateway` в профиле `app` и сети `students`, публикация 8080, 8081, 8082 на `127.0.0.1`; `.env.example` с `GATEWAY_PORT`, `STUDENTS_PORT`, `REPORTS_PORT` вместо `APP_PORT`; проверено на Windows 11: `docker compose --profile app up -d --build`, шлюз на 8080 отвечает на `GET /api/students` и `GET /api/reports/students`, сервисы напрямую на 8081 и 8082
+- [ ] 4.2 Миграция на существующем volume лабы 1: сервис студентов стартует, `SELECT id, filename FROM databasechangelog` показывает одну строку 001 с прежним `filename`, данные на месте
+- [ ] 4.3 Локальный режим на Windows 11: `docker compose up -d db`, `.\mvnw.cmd -pl students spring-boot:run`, так же `reports` и `gateway` в отдельных терминалах; все три читают корневой `.env`, шлюз на 8080 отвечает на оба пути
+- [ ] 4.4 Postman-коллекция `docs/postman/dcaa.postman_collection.json` (v2.1, переменные `gateway`, `students`, `reports`): запросы через шлюз и напрямую по design.md, тест Postman на приём через шлюз проверяет `Location` с адресом шлюза; проверено: коллекция импортирована в Postman, Collection Runner на контейнерном запуске проходит все тесты
+- [ ] 4.5 README: три сервиса и порты, отчёт в таблице операций, оба режима запуска с командами для PowerShell, Swagger на 8081, раздел про Postman; проверено командами из README на Windows 11
+
+## 5. Проверка
+
+- [ ] 5.1 `./mvnw verify` в корне проходит на Windows 11 с Docker Desktop: тесты всех трёх модулей
+- [ ] 5.2 Ревью в чистом контексте (скилл `code-review`): последний раунд без blocker и major, проход «схлопывания» проведён, отчёт `docs/reviews/feature-lab2-reports.md`
+- [ ] 5.3 После исправлений по ревью `./mvnw verify` проходит
+
+## Workflow follow-up
+
+- Архивировать изменение (`/openspec-archive-change`) после ревью.
+- Влить `feature/lab2-reports` в dev через `git merge --no-ff`; `pre-merge-commit` проверит отчёт ревью.
+- Тег `lab2` и вливание в master только по просьбе пользователя.
