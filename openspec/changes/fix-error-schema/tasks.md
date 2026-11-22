@@ -34,8 +34,8 @@
 
 ## 3. Проверка
 
-- [ ] 3.1 `openspec validate fix-error-schema --strict` проходит
-- [ ] 3.2 `./mvnw verify` проходит до ревью
+- [x] 3.1 `openspec validate fix-error-schema --strict` проходит
+- [x] 3.2 `./mvnw verify` проходит до ревью
 - [ ] 3.3 Ревью в чистом контексте (скилл `code-review`): раунды, пока в последнем нет blocker и major
 - [ ] 3.4 Схлопывание и проверка правок по нему (шаги 4-6 скилла `code-review`), затем повторный `./mvnw verify`
   проходит на итоговом коде ветки
