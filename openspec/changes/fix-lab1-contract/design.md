@@ -48,8 +48,11 @@ OpenAPI строит springdoc 3.2.0 по сигнатурам методов `S
     включая `GET /api/students`, и документ снова разошёлся бы с поведением;
   - `OpenApiCustomizer`, который дописывает ошибки по таблице: таблица кодов ушла бы из контроллера в отдельный код,
     который придётся объяснять отдельно.
-  Если springdoc оставит рядом с явным 201 вычисленный ответ 200, у `admit` появится `@ResponseStatus(HttpStatus.CREATED)`:
-  springdoc берёт из него код по умолчанию. Нужно ли это, покажет тест документа.
+  Проверено прогоном `OpenApiIT`: при явных `@ApiResponse` springdoc 3.2.0 не добавляет к 201 вычисленный 200,
+  поэтому `@ResponseStatus(HttpStatus.CREATED)` у `admit` не нужен.
+- **`springdoc.default-produces-media-type: application/json`.** Без него springdoc описывает успешные ответы
+  типом `*/*`, хотя сервис отвечает `application/json`. Альтернатива `produces` в `@RequestMapping` меняла бы
+  поведение сервиса (406 на другой `Accept`), а свойство springdoc меняет только документ.
 - **Тип ошибки 400 для нечислового `{id}` уже даёт `ResponseEntityExceptionHandler`** (`TypeMismatchException`).
   Кода для этого не добавляем, добавляем тест и объявление в OpenAPI.
 - **Матрица типов как `@ParameterizedTest` с `@MethodSource`** в `StudentApiIT`. Строка матрицы: операция, поле,

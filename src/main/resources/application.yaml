@@ -21,5 +21,6 @@ spring:
                                           # их строгость задаёт JacksonConfiguration
 
 springdoc:
+  default-produces-media-type: application/json   # тип успешных ответов в OpenAPI; без него springdoc пишет */*
   swagger-ui:
     path: /swagger-ui.html
