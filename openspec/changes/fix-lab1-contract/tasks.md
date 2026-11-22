@@ -65,6 +65,13 @@
   падает со статусом `ACTIVE` (п. 10)
 - [x] 6.5 Из `design.md` убран пункт о ручной проверке на машине автора (п. 12)
 
+## 7. Исправления по ревью, раунд 2
+
+- [x] 7.1 `updateChangesPersonalDataAndGroup` проверяет `middleName: null` в теле ответа, `modifyingUnknownStudentReturns404`
+  проверяет, что строка существующего студента не изменилась (п. 2)
+- [x] 7.2 `OpenApiIT`: массив студентов ожидается только у `GET /api/students`, обход ответов собран в `responses()`;
+  `JsonMapper.shared()` в обоих тестах (п. 2, 5)
+
 ## Workflow follow-up
 
 - Архивировать изменение, влить `fix/lab1-contract` в dev через `git merge --no-ff` по разрешению пользователя.
