@@ -19,6 +19,8 @@
   <properties>
     <java.version>25</java.version>
     <springdoc.version>3.2.0</springdoc.version>
+    <!-- Пустое значение для @{argLine} у surefire и failsafe: без него форк JVM получит строку "@{argLine}" и упадёт -->
+    <argLine/>
   </properties>
 
   <dependencies>
@@ -99,6 +101,28 @@
           </execution>
         </executions>
       </plugin>
+      <!-- Mockito подключается к тестовым JVM агентом, как велит раздел 0.3 javadoc Mockito: JDK 25 предупреждает
+           о самоподключении агента. Цель properties даёт свойство org.mockito:mockito-core:jar с путём к jar.
+           -Xshare:off выключает CDS: Mockito и с агентом дописывает jar в bootstrap classpath, и при CDS JVM
+           печатает "Sharing is only supported for boot loader classes" (mockito/mockito#3111) -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>properties</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+        </configuration>
+      </plugin>
       <!-- Классы *IT запускаются на фазе verify: им нужен Docker для Testcontainers -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -111,6 +135,9 @@
             </goals>
           </execution>
         </executions>
+        <configuration>
+          <argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+        </configuration>
       </plugin>
     </plugins>
   </build>

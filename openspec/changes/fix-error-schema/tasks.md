@@ -16,11 +16,11 @@
 
 ## 2. Mockito агентом в сборке
 
-- [ ] 2.1 `pom.xml`: `maven-dependency-plugin` с целью `properties`, пустое свойство `<argLine/>`, у surefire и failsafe
+- [x] 2.1 `pom.xml`: `maven-dependency-plugin` с целью `properties`, пустое свойство `<argLine/>`, у surefire и failsafe
   `<argLine>@{argLine} -javaagent:${org.mockito:mockito-core:jar}</argLine>` по разделу 0.3 javadoc `Mockito` 5.23.0.
   Проверка: в выводе `./mvnw verify` и в `target/*-reports` нет «Mockito is currently self-attaching»
   и «A Java agent has been loaded dynamically»
-- [ ] 2.2 `-Xshare:off` в `argLine` surefire и failsafe. Проверка: после `./mvnw clean verify` ни вывод,
+- [x] 2.2 `-Xshare:off` в `argLine` surefire и failsafe. Проверка: после `./mvnw clean verify` ни вывод,
   ни `target/*-reports` не содержат «Sharing is only supported for boot loader classes»
 
 ## 3. Проверка
