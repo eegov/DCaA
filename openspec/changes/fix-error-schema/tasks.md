@@ -51,6 +51,15 @@
 
 - [x] 5.1 `design.md`, Decisions: `argLine` записан с кавычками вокруг пути к агенту, как в `pom.xml` (п. 12)
 
+## 6. Исправления по ревью, схлопывание
+
+- [x] 6.1 Из `OpenApiIT.problemSchemaListsTopLevelFields` убран цикл по всем схемам `components.schemas` из задачи 1.1:
+  класс Spring получает имя `ProblemDetail` и падает на проверке состава (п. 2)
+- [x] 6.2 Формат `uri-reference` из задачи 1.4 снят: `type` и `instance` в `ProblemDetailSchema` строки без формата,
+  проверка формата удалена; на сервисе `/v3/api-docs` не объявляет формат, Swagger UI показывает `"instance": "string"` (п. 3)
+- [x] 6.3 Поле `paths` в `OpenApiIT` удалено, тест читает `apiDocs` (п. 4)
+- [x] 6.4 Строка javadoc `StudentController` о схеме ошибки удалена (п. 5)
+
 ## Workflow follow-up
 
 - Архивировать изменение, влить `fix/error-schema-mockito-agent` в dev через `git merge --no-ff` по разрешению пользователя.

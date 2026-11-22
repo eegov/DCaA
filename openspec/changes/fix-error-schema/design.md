@@ -29,9 +29,8 @@ Mockito 5.23.0 (версию задаёт Spring Boot 4.1.2) включает in
 - **Схему описывает отдельный record только для документации.** `ProblemDetailSchema` в пакете `error`
   с полями `type`, `title`, `status`, `detail`, `instance` и `Map<String, String> errors`, аннотация
   `@Schema(name = "ProblemDetail")`. Аннотации ответов в `StudentController` ссылаются на него вместо класса Spring.
-  `type` и `instance` объявлены строками формата `uri-reference`: по RFC 9457 это ссылки, и сервис пишет
-  в `instance` относительный путь (`/api/students`). Формат `uri`, который springdoc выводит из `java.net.URI`,
-  требует абсолютного адреса, и Swagger UI рисовал пример `https://example.com/`.
+  `type` и `instance` объявлены строками без формата: для `java.net.URI` springdoc ставит формат `uri`, то есть
+  абсолютный адрес, а сервис пишет в `instance` относительный путь (`/api/students`).
   `Map<String, String>` springdoc описывает как объект с `additionalProperties` строкового типа, то есть ровно
   «имя поля → сообщение». В рантайме record не используется, обработчик по-прежнему возвращает `ProblemDetail`.
   Альтернативы:
@@ -46,8 +45,8 @@ Mockito 5.23.0 (версию задаёт Spring Boot 4.1.2) включает in
 - **Проверка документа против ответа.** Кроме состава схемы, `OpenApiIT` отправляет `POST /api/students`
   с некорректными полями и проверяет, что каждый ключ верхнего уровня тела объявлен в схеме `ProblemDetail`.
   Так тест сверяет документ с сервисом, а не с самим собой, и ловит любое новое свойство, которое обработчик
-  положит в ответ, а документ не опишет. Отдельно тест проверяет, что ни одна схема в `components.schemas`
-  не содержит свойства `properties`: если springdoc где-то снова нарисует класс Spring, это будет видно.
+  положит в ответ, а документ не опишет. Если ответ снова сошлётся на класс Spring, его схема займёт имя
+  `ProblemDetail`, и проверка состава упадёт на `properties`.
 - **Mockito агентом по разделу 0.3 его документации.** Цель `properties` у `maven-dependency-plugin` выставляет
   свойство `org.mockito:mockito-core:jar` с путём к jar, `argLine` у surefire и failsafe:
   `@{argLine} -javaagent:"${org.mockito:mockito-core:jar}"`. Кавычек в документации нет, они нужны для пути

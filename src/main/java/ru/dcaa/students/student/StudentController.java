@@ -25,7 +25,6 @@ import ru.dcaa.students.error.ProblemDetailSchema;
 
 /**
  * Коды ответов в аннотациях повторяют сценарии student-records, OpenApiIT сверяет их с таблицей из service-runtime.
- * Ошибки описаны схемой ProblemDetailSchema: так тело ошибки из ApiExceptionHandler видит клиент.
  */
 @RestController
 @RequestMapping("/api/students")
