@@ -10,7 +10,6 @@ import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,10 +21,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.UriComponentsBuilder;
+import ru.dcaa.students.error.ProblemDetailSchema;
 
 /**
  * Коды ответов в аннотациях повторяют сценарии student-records, OpenApiIT сверяет их с таблицей из service-runtime.
- * Ошибки описаны как ProblemDetail: так их отдаёт ApiExceptionHandler.
+ * Ошибки описаны схемой ProblemDetailSchema: так тело ошибки из ApiExceptionHandler видит клиент.
  */
 @RestController
 @RequestMapping("/api/students")
@@ -45,9 +45,9 @@ class StudentController {
     @ApiResponse(responseCode = "201", description = "Студент принят",
             headers = @Header(name = "Location", description = "Адрес новой записи", schema = @Schema(type = "string")))
     @ApiResponse(responseCode = "400", description = "Некорректные поля или значение другого типа",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     @ApiResponse(responseCode = "409", description = "Номер зачётки занят",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     ResponseEntity<StudentResponse> admit(@Valid @RequestBody AdmitStudentRequest request,
                                           UriComponentsBuilder uri) {
         Student student = service.admit(request);
@@ -66,9 +66,9 @@ class StudentController {
     @Operation(summary = "Студент по идентификатору")
     @ApiResponse(responseCode = "200", description = "Студент")
     @ApiResponse(responseCode = "400", description = "Идентификатор не целое число",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     @ApiResponse(responseCode = "404", description = "Студента нет",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     StudentResponse get(@PathVariable long id) {
         return StudentResponse.from(service.get(id));
     }
@@ -77,11 +77,11 @@ class StudentController {
     @Operation(summary = "Изменить номер зачётки, ФИО и группу")
     @ApiResponse(responseCode = "200", description = "Данные изменены")
     @ApiResponse(responseCode = "400", description = "Некорректные поля, лишнее поле или идентификатор не целое число",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     @ApiResponse(responseCode = "404", description = "Студента нет",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     @ApiResponse(responseCode = "409", description = "Студент отчислен или номер зачётки занят",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     StudentResponse update(@PathVariable long id, @Valid @RequestBody PersonalData request) {
         return StudentResponse.from(service.update(id, request));
     }
@@ -90,11 +90,11 @@ class StudentController {
     @Operation(summary = "Перевести на курс")
     @ApiResponse(responseCode = "200", description = "Студент переведён")
     @ApiResponse(responseCode = "400", description = "Некорректные поля или идентификатор не целое число",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     @ApiResponse(responseCode = "404", description = "Студента нет",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     @ApiResponse(responseCode = "409", description = "Студент отчислен или уже учится на этом курсе",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     StudentResponse transfer(@PathVariable long id, @Valid @RequestBody TransferStudentRequest request) {
         return StudentResponse.from(service.transfer(id, request));
     }
@@ -103,9 +103,9 @@ class StudentController {
     @Operation(summary = "Отчислить (запись сохраняется)")
     @ApiResponse(responseCode = "200", description = "Студент отчислен, в том числе повторно")
     @ApiResponse(responseCode = "400", description = "Идентификатор не целое число",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     @ApiResponse(responseCode = "404", description = "Студента нет",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     StudentResponse expel(@PathVariable long id) {
         return StudentResponse.from(service.expel(id));
     }
@@ -115,9 +115,9 @@ class StudentController {
     @Operation(summary = "Удалить запись")
     @ApiResponse(responseCode = "204", description = "Запись удалена")
     @ApiResponse(responseCode = "400", description = "Идентификатор не целое число",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     @ApiResponse(responseCode = "404", description = "Студента нет",
-            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetail.class)))
+            content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     void delete(@PathVariable long id) {
         service.delete(id);
     }

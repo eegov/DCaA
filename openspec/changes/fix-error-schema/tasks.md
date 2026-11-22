@@ -7,7 +7,7 @@
   в `components.schemas` не содержит свойства `properties`; ответ на `POST /api/students` с некорректными полями
   (400) не содержит ключей верхнего уровня, которых нет в схеме. Тест запущен до исправления через failsafe
   (`-Dit.test=OpenApiIT`) и падает на `properties`; что упало, записано в коммит теста
-- [ ] 1.2 Record `ProblemDetailSchema` с `@Schema(name = "ProblemDetail")` в пакете `error`, все ответы 400, 404, 409
+- [x] 1.2 Record `ProblemDetailSchema` с `@Schema(name = "ProblemDetail")` в пакете `error`, все ответы 400, 404, 409
   в `StudentController` ссылаются на него. Проверка: `OpenApiIT` проходит, `$ref` у ответов по-прежнему
   `#/components/schemas/ProblemDetail`
 - [ ] 1.3 Ручная проверка: сервис из ветки на свободном порту против временного `docker run --rm postgres:18`;
