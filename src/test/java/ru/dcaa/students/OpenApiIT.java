@@ -101,6 +101,7 @@ class OpenApiIT {
 
         assertThat(problem.get("properties").propertyNames())
                 .containsExactlyInAnyOrder("type", "title", "status", "detail", "instance", "errors");
+        assertThat(problem.at("/properties/instance/format").asString()).isEqualTo("uri-reference");
         assertThat(problem.at("/properties/errors/type").asString()).isEqualTo("object");
         assertThat(problem.at("/properties/errors/additionalProperties/type").asString()).isEqualTo("string");
         apiDocs.get("components").get("schemas").properties().forEach(schema ->

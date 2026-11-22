@@ -10,9 +10,18 @@
 - [x] 1.2 Record `ProblemDetailSchema` с `@Schema(name = "ProblemDetail")` в пакете `error`, все ответы 400, 404, 409
   в `StudentController` ссылаются на него. Проверка: `OpenApiIT` проходит, `$ref` у ответов по-прежнему
   `#/components/schemas/ProblemDetail`
-- [ ] 1.3 Ручная проверка: сервис из ветки на свободном порту против временного `docker run --rm postgres:18`;
+- [x] 1.3 Ручная проверка: сервис из ветки на свободном порту против временного `docker run --rm postgres:18`;
   в `/v3/api-docs` схема `ProblemDetail` с полями из 1.1 и без `properties`, в Swagger UI пример ответа 400
   у `POST /api/students` показывает `errors` на верхнем уровне. Результат записать под задачей
+  Проверено на Windows 11 (сервис из ветки на 8081, временный `postgres:18` на 55433): в `/v3/api-docs` схема
+  `ProblemDetail` с полями `type`, `title`, `status`, `detail`, `instance`, `errors` (`additionalProperties`
+  строкового типа), ни у одной схемы нет вложенного `properties`, все 14 ответов 4xx ссылаются на
+  `#/components/schemas/ProblemDetail`. В Swagger UI пример ответов 400 и 409 у `POST /api/students` с `errors`
+  на верхнем уровне. Фактический ответ на некорректные поля: `detail`, `instance`, `status`, `title`, `errors`
+- [x] 1.4 Найдено при 1.3: Swagger UI показывал пример `instance` как `https://example.com/`, потому что поле
+  было объявлено форматом `uri`, а сервис пишет относительный путь. `type` и `instance` в `ProblemDetailSchema`
+  объявлены форматом `uri-reference`, `OpenApiIT` проверяет формат `instance`; на старом record проверка падает
+  (`expected: "uri-reference" but was: "uri"`), после правки проходит, Swagger UI показывает `path/index.html`
 
 ## 2. Mockito агентом в сборке
 

@@ -29,6 +29,9 @@ Mockito 5.23.0 (версию задаёт Spring Boot 4.1.2) включает in
 - **Схему описывает отдельный record только для документации.** `ProblemDetailSchema` в пакете `error`
   с полями `type`, `title`, `status`, `detail`, `instance` и `Map<String, String> errors`, аннотация
   `@Schema(name = "ProblemDetail")`. Аннотации ответов в `StudentController` ссылаются на него вместо класса Spring.
+  `type` и `instance` объявлены строками формата `uri-reference`: по RFC 9457 это ссылки, и сервис пишет
+  в `instance` относительный путь (`/api/students`). Формат `uri`, который springdoc выводит из `java.net.URI`,
+  требует абсолютного адреса, и Swagger UI рисовал пример `https://example.com/`.
   `Map<String, String>` springdoc описывает как объект с `additionalProperties` строкового типа, то есть ровно
   «имя поля → сообщение». В рантайме record не используется, обработчик по-прежнему возвращает `ProblemDetail`.
   Альтернативы:
