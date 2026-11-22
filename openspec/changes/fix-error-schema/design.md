@@ -50,8 +50,8 @@ Mockito 5.23.0 (версию задаёт Spring Boot 4.1.2) включает in
   не содержит свойства `properties`: если springdoc где-то снова нарисует класс Spring, это будет видно.
 - **Mockito агентом по разделу 0.3 его документации.** Цель `properties` у `maven-dependency-plugin` выставляет
   свойство `org.mockito:mockito-core:jar` с путём к jar, `argLine` у surefire и failsafe:
-  `@{argLine} -javaagent:${org.mockito:mockito-core:jar}`. Пустое свойство `<argLine/>` в `<properties>` нужно,
-  потому что без него surefire оставит `@{argLine}` как есть и форк JVM упадёт (там же в документации).
+  `@{argLine} -javaagent:"${org.mockito:mockito-core:jar}"`. Кавычек в документации нет, они нужны для пути
+  к `.m2` с пробелом. Пустое свойство `<argLine/>` в `<properties>` нужно, потому что без него surefire оставит `@{argLine}` как есть и форк JVM упадёт (там же в документации).
   Альтернатива `-XX:+EnableDynamicAgentLoading` прячет предупреждение, но оставляет самоподключение, которое
   Mockito называет временным, а сама опция по документации не стандартизована.
 - **`-Xshare:off` в том же `argLine`** (решение пользователя: что делать с оставшейся строкой «Sharing is only supported

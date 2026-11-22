@@ -21,3 +21,27 @@
 
 Итог: блокирующих 0, важных 1, мелких 1.
 Главное, что нужно исправить: взять в кавычки путь к агенту Mockito в `argLine` surefire и failsafe (`pom.xml:123`, `:139`), иначе `verify` падает у всех, у кого в пути к `.m2` есть пробел.
+
+# Ревью fix/error-schema-mockito-agent, раунд 2
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 103 (StudentTest 5, MigrationIT 2, OpenApiIT 6, ConcurrentExpelIT 1, StudentApiIT 89), упало 0. В выводе и в `target/*-reports` нет «self-attaching», «loaded dynamically», «Sharing is only supported» (grep, запуском).
+
+| № | Вопрос | Ответ | Доказательство | Важность |
+|---|---|---|---|---|
+| 1 | Выполнено каждое требование текущей лабы? | ДА | С раунда 1 изменился только `argLine` (`git show 676126e`); миграции, CRUD, Swagger, `compose.yaml`, `Dockerfile`, README не тронуты (`git diff dev...HEAD --stat`, запуском) | — |
+| 2 | Каждый сценарий покрыт тестом со статусом, телом и БД? | ДА | Тесты не менялись с раунда 1, таблица оттуда в силе: «Схема ошибки» → `OpenApiIT.everyErrorIsProblemDetail`, `problemSchemaListsTopLevelFields`; «Схема ошибки совпадает с ответом» → `problemSchemaDeclaresEveryFieldOfInvalidFieldsResponse` (`OpenApiIT.java:84-122`); клетки ACTIVE/EXPELLED/нет × GET/PUT/transfer/expel/DELETE и гонка PUT‖expel закрыты тестами `StudentApiIT` и `ConcurrentExpelIT`, все 13 имён из таблицы раунда 1 найдены grep'ом в `src/test`; OpenApiIT 6/6, StudentApiIT 89/89 (запуском) | — |
+| 3 | Нет лишнего кода, полей, зависимостей? | ДА | Правка раунда 1 добавила только кавычки в `pom.xml:123`, `:139`, записана задачей 4.1 `tasks.md`; новых зависимостей нет (`git show 676126e -- pom.xml`, чтением) | — |
+| 4 | Ошибки не проглатываются и не становятся 500? | ДА | `ApiExceptionHandler.java` не менялся (`git diff dev...HEAD --stat`); `StudentApiIT` 89/89 (запуском) | — |
+| 5 | Нет дублирования логики? | ДА | Нового дублирования нет; одинаковые `argLine` у surefire и failsafe разобраны в раунде 1 (чтением) | — |
+| 6 | Нет мёртвого кода и конфигурации? | ДА | `ProblemDetailSchema` используется 14 раз в `StudentController.java`; свойство `<argLine/>` (`pom.xml:23`) нужно для `@{argLine}` (чтением) | — |
+| 7 | Входные данные проверяются на границе? | ДА | DTO и Bean Validation не менялись (`git diff dev...HEAD --stat`) | — |
+| 8 | Схема только Liquibase, `ddl-auto: validate`? | ДА | Changelog и `application.yaml` не менялись; `MigrationIT` 2/2 (запуском) | — |
+| 9 | Бизнес-правила тестируются без запуска системы? | ДА | `StudentTest` 5/5 без Spring и БД (запуском) | — |
+| 10 | Нет ошибок логики и пропущенных крайних случаев? | ДА | Сценарий раунда 1 повторён: jar Mockito скопирован в `<scratchpad>/dir with space/`, `./mvnw -q test "-Dorg.mockito:mockito-core:jar=<scratchpad>/dir with space/mockito-core-5.23.0.jar"` → EXIT=0. Контроль, что берётся именно этот путь: тот же запуск с `.../dir with space/missing.jar` → EXIT=1, «Error opening zip file … dir with space/missing.jar», а в командной строке форка аргумент целиком: `"-javaagent:C:/…/dir with space/missing.jar"` (запуском). Surefire снимает кавычки внутри токена при разборе `argLine` и заново экранирует аргумент; разбор не зависит от ОС, на Linux прогон не делал (чтением вывода) | — |
+| 11 | По README можно с нуля запустить оба режима? | ДА | README, `Dockerfile`, `compose.yaml` не менялись с dev; `Dockerfile` собирает с `-DskipTests`, `argLine` на образ не влияет; локальный `verify` зелёный (запуском) | — |
+| 12 | Документация без воды и устаревших утверждений? | НЕТ | `design.md:52-53`, Decisions: «`argLine` у surefire и failsafe: `@{argLine} -javaagent:${org.mockito:mockito-core:jar}`», а в `pom.xml:123`, `:139` путь теперь в кавычках: `-javaagent:"${org.mockito:mockito-core:jar}"`. Решение описано не так, как сделано, и без причины кавычек (пробел в пути к `.m2`). Правка Risks из задачи 4.2 сделана (`design.md:72-73`). `openspec validate fix-error-schema --strict` → valid (запуском и чтением) | minor |
+| 13 | Нет секретов, логов, артефактов? | ДА | Новый файл в `676126e` только отчёт ревью; `target/` не отслеживается, `git status` чистый (запуском) | — |
+| 14 | Коммиты в Conventional Commits, каждый делает одно? | ДА | 7 коммитов `dev..HEAD`, все в формате. `676126e fix: quote the Mockito agent path in argLine` вместе с кавычками несёт отчёт раунда 1, задачи 4.1-4.2 и правку Risks в `design.md`: так велит шаг 2 скилла `code-review` (исправления по раунду коммитятся вместе с записью в `tasks.md`) (`git show --stat`, запуском) | — |
+| 15 | Ответы сервиса, описание OpenAPI и тесты совпадают? | ДА | Контроллер, `ApiExceptionHandler` и тесты с раунда 1 не менялись, сверка оттуда в силе: коды = таблица спецификации (`everyOperationDeclaresExactlyItsResponseCodes`), фактические коды в `StudentApiIT`, `Location` объявлен и проверен, ключи тела 400 ⊆ схеме `ProblemDetail` (`problemSchemaDeclaresEveryFieldOfInvalidFieldsResponse`); тела 404/409 строит `ProblemDetail.forStatusAndDetail` без `setProperty` (`ApiExceptionHandler.java:27-34`) (запуском и чтением) | — |
+
+Итог: блокирующих 0, важных 0, мелких 1.
+Главное, что нужно исправить: в `design.md:52-53` записать `argLine` с кавычками вокруг пути, как в `pom.xml`.

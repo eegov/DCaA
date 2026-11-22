@@ -47,6 +47,10 @@
 - [x] 4.2 `design.md`, Risks: без цели `properties` в `-javaagent` попадает строка `${org.mockito:mockito-core:jar}`,
   а не пустой путь (п. 12)
 
+## 5. Исправления по ревью, раунд 2
+
+- [x] 5.1 `design.md`, Decisions: `argLine` записан с кавычками вокруг пути к агенту, как в `pom.xml` (п. 12)
+
 ## Workflow follow-up
 
 - Архивировать изменение, влить `fix/error-schema-mockito-agent` в dev через `git merge --no-ff` по разрешению пользователя.
