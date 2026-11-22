@@ -32,7 +32,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Import(PostgresTestConfiguration.class)
 class StudentApiIT {
 
-    private static final JsonMapper JSON = new JsonMapper();
+    private static final JsonMapper JSON = JsonMapper.shared();
 
     private static final String TRANSFER_JSON = "{\"course\": 3, \"groupName\": \"ПИбд-31\"}";
 
@@ -145,11 +145,15 @@ class StudentApiIT {
 
     @Test
     void modifyingUnknownStudentReturns404() {
+        long id = admit("100");
+        Map<String, Object> before = row(id);
+
         assertProblem(put("/api/students/999", updateJson("101")), HttpStatus.NOT_FOUND);
         assertProblem(transfer(999, 3), HttpStatus.NOT_FOUND);
         assertProblem(expel(999), HttpStatus.NOT_FOUND);
         assertProblem(delete(999), HttpStatus.NOT_FOUND);
-        assertThat(count()).isZero();
+        assertThat(count()).isEqualTo(1);
+        assertThat(row(id)).isEqualTo(before);
     }
 
     // --- Редактирование ---
@@ -162,6 +166,7 @@ class StudentApiIT {
 
         assertThat(result).hasStatusOk();
         assertThat(result).bodyJson().extractingPath("$.lastName").isEqualTo("Петров");
+        assertThat(result).bodyJson().extractingPath("$.middleName").isNull();
         assertThat(result).bodyJson().extractingPath("$.course").isEqualTo(4);
         assertThat(row(id)).containsEntry("record_book_number", "101")
                 .containsEntry("last_name", "Петров")

@@ -1,11 +1,14 @@
 package ru.dcaa.students;
 
+import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,10 +52,8 @@ class OpenApiIT {
 
     @Test
     void everyOperationDeclaresExactlyItsResponseCodes() {
-        Map<String, Set<String>> declared = new HashMap<>();
-        paths.properties().forEach(path -> path.getValue().properties().forEach(operation ->
-                declared.put(operation.getKey().toUpperCase() + " " + path.getKey(),
-                        new TreeSet<>(operation.getValue().get("responses").propertyNames()))));
+        Map<String, Set<String>> declared = responses().stream()
+                .collect(groupingBy(Response::operation, mapping(Response::code, toSet())));
 
         assertThat(declared).isEqualTo(RESPONSE_CODES);
     }
@@ -62,27 +63,41 @@ class OpenApiIT {
         assertThat(paths.at("/~1api~1students/post/responses/201/headers/Location").isMissingNode()).isFalse();
     }
 
+    /** Список отдаёт массив студентов, остальные успешные ответы с телом одного студента. */
     @Test
     void everySuccessWithBodyIsStudentJson() {
-        paths.forEach(path -> path.forEach(operation -> operation.get("responses").properties().forEach(response -> {
-            if (response.getKey().startsWith("2") && !response.getKey().equals("204")) {
-                JsonNode schema = response.getValue().at("/content/application~1json/schema");
-                JsonNode student = schema.has("items") ? schema.get("items") : schema;
-                assertThat(student.at("/$ref").asString()).as(response.getKey())
+        for (Response response : responses()) {
+            if (response.code().startsWith("2") && !response.code().equals("204")) {
+                JsonNode schema = response.node().at("/content/application~1json/schema");
+                JsonNode student = response.operation().equals("GET /api/students") ? schema.path("items") : schema;
+                assertThat(student.at("/$ref").asString()).as(response.operation())
                         .isEqualTo("#/components/schemas/StudentResponse");
             }
-        })));
+        }
     }
 
     @Test
     void everyErrorIsProblemDetail() {
-        paths.forEach(path -> path.forEach(operation -> operation.get("responses").properties().forEach(response -> {
-            if (response.getKey().startsWith("4")) {
-                JsonNode content = response.getValue().get("content");
-                assertThat(content.propertyNames()).as(response.getKey()).containsExactly("application/problem+json");
+        for (Response response : responses()) {
+            if (response.code().startsWith("4")) {
+                JsonNode content = response.node().get("content");
+                assertThat(content.propertyNames()).as(response.operation() + " " + response.code())
+                        .containsExactly("application/problem+json");
                 assertThat(content.at("/application~1problem+json/schema/$ref").asString())
                         .isEqualTo("#/components/schemas/ProblemDetail");
             }
-        })));
+        }
+    }
+
+    /** Все ответы всех операций документа: операция в виде «POST /api/students», код и описание ответа. */
+    private List<Response> responses() {
+        List<Response> responses = new ArrayList<>();
+        paths.properties().forEach(path -> path.getValue().properties().forEach(operation ->
+                operation.getValue().get("responses").properties().forEach(response -> responses.add(new Response(
+                        operation.getKey().toUpperCase() + " " + path.getKey(), response.getKey(), response.getValue())))));
+        return responses;
+    }
+
+    private record Response(String operation, String code, JsonNode node) {
     }
 }
