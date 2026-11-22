@@ -15,12 +15,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Сценарии service-runtime «Коды ответов операций», «Ответ на приём» и «Схема ошибки»
+ * Сценарии service-runtime «Коды ответов операций», «Ответ на приём», «Схема ошибки», «Схема ошибки совпадает с ответом»
  * и схема тела успешных ответов из требования «Документация API»:
  * описание OpenAPI сверяется с таблицей кодов из спецификации, а не с самим собой.
  */
@@ -42,12 +45,14 @@ class OpenApiIT {
     @Autowired
     MockMvcTester mvc;
 
+    JsonNode apiDocs;
+
     JsonNode paths;
 
     @BeforeEach
     void readApiDocs() {
-        byte[] body = mvc.get().uri("/v3/api-docs").exchange().getResponse().getContentAsByteArray();
-        paths = JsonMapper.shared().readTree(body).get("paths");
+        apiDocs = json(mvc.get().uri("/v3/api-docs").exchange());
+        paths = apiDocs.get("paths");
     }
 
     @Test
@@ -87,6 +92,36 @@ class OpenApiIT {
                         .isEqualTo("#/components/schemas/ProblemDetail");
             }
         }
+    }
+
+    /** Сервис кладёт поля ошибки на верхний уровень тела, поэтому вложенного properties нет ни в одной схеме. */
+    @Test
+    void problemSchemaListsTopLevelFields() {
+        JsonNode problem = apiDocs.at("/components/schemas/ProblemDetail");
+
+        assertThat(problem.get("properties").propertyNames())
+                .containsExactlyInAnyOrder("type", "title", "status", "detail", "instance", "errors");
+        assertThat(problem.at("/properties/errors/type").asString()).isEqualTo("object");
+        assertThat(problem.at("/properties/errors/additionalProperties/type").asString()).isEqualTo("string");
+        apiDocs.get("components").get("schemas").properties().forEach(schema ->
+                assertThat(schema.getValue().path("properties").has("properties")).as(schema.getKey()).isFalse());
+    }
+
+    /** Документ сверяется с ответом сервиса: каждое поле тела ошибки проверки полей объявлено в схеме. */
+    @Test
+    void problemSchemaDeclaresEveryFieldOfInvalidFieldsResponse() {
+        MvcTestResult result = mvc.post().uri("/api/students")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"lastName\": \" \"}").exchange();
+        JsonNode body = json(result);
+
+        assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(body.propertyNames()).contains("errors");
+        assertThat(apiDocs.at("/components/schemas/ProblemDetail/properties").propertyNames())
+                .containsAll(body.propertyNames());
+    }
+
+    private static JsonNode json(MvcTestResult result) {
+        return JsonMapper.shared().readTree(result.getResponse().getContentAsByteArray());
     }
 
     /** Все ответы всех операций документа: операция в виде «POST /api/students», код и узел ответа из документа. */

@@ -2,7 +2,7 @@
 
 ## 1. Схема ошибки в OpenAPI
 
-- [ ] 1.1 `OpenApiIT`: схема `ProblemDetail` содержит на верхнем уровне ровно `type`, `title`, `status`, `detail`,
+- [x] 1.1 `OpenApiIT`: схема `ProblemDetail` содержит на верхнем уровне ровно `type`, `title`, `status`, `detail`,
   `instance`, `errors`; `errors` описан объектом со строковыми `additionalProperties`; ни одна схема
   в `components.schemas` не содержит свойства `properties`; ответ на `POST /api/students` с некорректными полями
   (400) не содержит ключей верхнего уровня, которых нет в схеме. Тест запущен до исправления через failsafe
