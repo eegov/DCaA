@@ -34,8 +34,6 @@ class StudentApiIT {
 
     private static final JsonMapper JSON = JsonMapper.shared();
 
-    private static final String TRANSFER_JSON = "{\"course\": 3, \"groupName\": \"ПИбд-31\"}";
-
     enum BodyOperation { ADMIT, UPDATE, TRANSFER }
 
     @Autowired
@@ -136,7 +134,7 @@ class StudentApiIT {
 
         assertProblem(mvc.get().uri("/api/students/abc").exchange(), HttpStatus.BAD_REQUEST);
         assertProblem(put("/api/students/abc", updateJson("101")), HttpStatus.BAD_REQUEST);
-        assertProblem(post("/api/students/abc/transfer", TRANSFER_JSON), HttpStatus.BAD_REQUEST);
+        assertProblem(post("/api/students/abc/transfer", transferJson(3)), HttpStatus.BAD_REQUEST);
         assertProblem(mvc.post().uri("/api/students/abc/expel").exchange(), HttpStatus.BAD_REQUEST);
         assertProblem(mvc.delete().uri("/api/students/abc").exchange(), HttpStatus.BAD_REQUEST);
         assertThat(count()).isEqualTo(1);
@@ -358,7 +356,7 @@ class StudentApiIT {
 
         MvcTestResult result = operation == BodyOperation.UPDATE
                 ? put("/api/students/" + id, withField(updateJson("101"), field, value))
-                : post("/api/students/" + id + "/transfer", withField(TRANSFER_JSON, field, value));
+                : post("/api/students/" + id + "/transfer", withField(transferJson(3), field, value));
 
         assertProblem(result, HttpStatus.BAD_REQUEST);
         assertThat(row(id)).isEqualTo(before);
@@ -423,8 +421,7 @@ class StudentApiIT {
     }
 
     private MvcTestResult transfer(long id, int course) {
-        return post("/api/students/" + id + "/transfer",
-                "{\"course\": %d, \"groupName\": \"ПИбд-%d1\"}".formatted(course, course));
+        return post("/api/students/" + id + "/transfer", transferJson(course));
     }
 
     private MvcTestResult post(String uri, String json) {
@@ -450,11 +447,15 @@ class StudentApiIT {
                 """.formatted(recordBookNumber);
     }
 
-    /** Тело, в котором поле field заменено JSON-значением value (или добавлено). */
+    /** Тело, в котором поле field заменено JSON-значением value. */
     private static String withField(String json, String field, String value) {
         ObjectNode body = (ObjectNode) JSON.readTree(json);
         body.set(field, JSON.readTree(value));
         return JSON.writeValueAsString(body);
+    }
+
+    private static String transferJson(int course) {
+        return "{\"course\": %d, \"groupName\": \"ПИбд-%d1\"}".formatted(course, course);
     }
 
     private static String updateJson(String recordBookNumber) {

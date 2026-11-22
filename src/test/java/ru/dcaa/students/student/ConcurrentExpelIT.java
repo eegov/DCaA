@@ -69,7 +69,6 @@ class ConcurrentExpelIT {
         assertThat(editorHasRead.await(TIMEOUT.toSeconds(), TimeUnit.SECONDS)).isTrue();
 
         Future<Student> expel = threads.submit(() -> service.expel(id));
-        // С блокировкой отчисление встаёт в очередь за редактированием, без неё успевает завершиться.
         await().atMost(TIMEOUT).until(() -> expel.isDone() || waitingOnRowLock() > 0);
         releaseEditor.countDown();
 

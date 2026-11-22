@@ -89,7 +89,7 @@ class OpenApiIT {
         }
     }
 
-    /** Все ответы всех операций документа: операция в виде «POST /api/students», код и описание ответа. */
+    /** Все ответы всех операций документа: операция в виде «POST /api/students», код и узел ответа из документа. */
     private List<Response> responses() {
         List<Response> responses = new ArrayList<>();
         paths.properties().forEach(path -> path.getValue().properties().forEach(operation ->
