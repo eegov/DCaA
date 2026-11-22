@@ -17,7 +17,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Сценарии service-runtime «Коды ответов операций», «Ответ на приём» и «Схема ошибки»:
+ * Сценарии service-runtime «Коды ответов операций», «Ответ на приём» и «Схема ошибки»
+ * и схема тела успешных ответов из требования «Документация API»:
  * описание OpenAPI сверяется с таблицей кодов из спецификации, а не с самим собой.
  */
 @SpringBootTest
@@ -57,12 +58,20 @@ class OpenApiIT {
     }
 
     @Test
-    void admitDeclaresLocationAndStudentSchema() {
-        JsonNode created = paths.at("/~1api~1students/post/responses/201");
+    void admitDeclaresLocation() {
+        assertThat(paths.at("/~1api~1students/post/responses/201/headers/Location").isMissingNode()).isFalse();
+    }
 
-        assertThat(created.at("/headers/Location").isMissingNode()).isFalse();
-        assertThat(created.at("/content/application~1json/schema/$ref").asString())
-                .isEqualTo("#/components/schemas/StudentResponse");
+    @Test
+    void everySuccessWithBodyIsStudentJson() {
+        paths.forEach(path -> path.forEach(operation -> operation.get("responses").properties().forEach(response -> {
+            if (response.getKey().startsWith("2") && !response.getKey().equals("204")) {
+                JsonNode schema = response.getValue().at("/content/application~1json/schema");
+                JsonNode student = schema.has("items") ? schema.get("items") : schema;
+                assertThat(student.at("/$ref").asString()).as(response.getKey())
+                        .isEqualTo("#/components/schemas/StudentResponse");
+            }
+        })));
     }
 
     @Test

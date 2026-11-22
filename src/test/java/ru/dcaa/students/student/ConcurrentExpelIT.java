@@ -73,8 +73,8 @@ class ConcurrentExpelIT {
         await().atMost(TIMEOUT).until(() -> expel.isDone() || waitingOnRowLock() > 0);
         releaseEditor.countDown();
 
-        edit.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
-        expel.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+        assertThat(edit.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS).getLastName()).isEqualTo("Петров");
+        assertThat(expel.get(TIMEOUT.toSeconds(), TimeUnit.SECONDS).getStatus()).isEqualTo(StudentStatus.EXPELLED);
         assertThat(jdbc.queryForMap("select status, last_name from students where id = ?", id))
                 .containsEntry("status", "EXPELLED")
                 .containsEntry("last_name", "Петров");
@@ -90,7 +90,9 @@ class ConcurrentExpelIT {
             Object student = mockingDetails(repository).getMockCreationSettings().getDefaultAnswer().answer(invocation);
             if (Thread.currentThread().getName().equals("editor")) {
                 editorHasRead.countDown();
-                releaseEditor.await(TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+                if (!releaseEditor.await(TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Тест не отпустил редактирование: порядок транзакций не выстроен");
+                }
             }
             return student;
         }).when(repository).findForUpdateById(anyLong());

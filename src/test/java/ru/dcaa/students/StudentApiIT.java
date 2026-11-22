@@ -131,11 +131,16 @@ class StudentApiIT {
 
     @Test
     void nonNumericIdReturns400() {
+        long id = admit("100");
+        Map<String, Object> before = row(id);
+
         assertProblem(mvc.get().uri("/api/students/abc").exchange(), HttpStatus.BAD_REQUEST);
         assertProblem(put("/api/students/abc", updateJson("101")), HttpStatus.BAD_REQUEST);
         assertProblem(post("/api/students/abc/transfer", TRANSFER_JSON), HttpStatus.BAD_REQUEST);
         assertProblem(mvc.post().uri("/api/students/abc/expel").exchange(), HttpStatus.BAD_REQUEST);
         assertProblem(mvc.delete().uri("/api/students/abc").exchange(), HttpStatus.BAD_REQUEST);
+        assertThat(count()).isEqualTo(1);
+        assertThat(row(id)).isEqualTo(before);
     }
 
     @Test
@@ -358,7 +363,10 @@ class StudentApiIT {
     void nullMiddleNameIsAccepted() {
         String json = admitJson("100").replace("\"Иванович\"", "null");
 
-        assertThat(post("/api/students", json)).hasStatus(HttpStatus.CREATED);
+        MvcTestResult result = post("/api/students", json);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.middleName").isNull();
         assertThat(row(1)).containsEntry("middle_name", null);
     }
 
@@ -377,10 +385,8 @@ class StudentApiIT {
                 .hasStatus(HttpStatus.FOUND).hasRedirectedUrl("/swagger-ui/index.html");
         assertThat(mvc.get().uri("/swagger-ui/index.html").exchange()).hasStatusOk();
 
-        MvcTestResult openApi = mvc.get().uri("/v3/api-docs").exchange();
-        assertThat(openApi).hasStatusOk();
-        assertThat(openApi).bodyJson().extractingPath("$.paths").asMap()
-                .containsKeys("/api/students", "/api/students/{id}");
+        // Пути и коды ответов в описании проверяет OpenApiIT.
+        assertThat(mvc.get().uri("/v3/api-docs").exchange()).hasStatusOk();
     }
 
     // --- Вспомогательные методы ---

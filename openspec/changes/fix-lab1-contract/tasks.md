@@ -54,6 +54,17 @@
 - [ ] 5.4 Проход схлопывания после последнего раунда, правки по нему записаны в отчёт и `tasks.md`,
   затем повторный `./mvnw verify` проходит на итоговом коде ветки
 
+## 6. Исправления по ревью, раунд 1 (`docs/reviews/fix-lab1-contract.md`)
+
+- [x] 6.1 `nullMiddleNameIsAccepted` проверяет `middleName: null` в теле ответа, `nonNumericIdReturns400` проверяет,
+  что запись в БД не изменилась, `ConcurrentExpelIT` проверяет результаты редактирования и отчисления (п. 2)
+- [x] 6.2 `OpenApiIT.everySuccessWithBodyIsStudentJson`: каждый успешный ответ с телом описан `application/json`
+  со схемой `StudentResponse` (п. 2)
+- [x] 6.3 Из `swaggerAndOpenApiAreAvailable` убрана проверка путей, её перекрывает `OpenApiIT` (п. 5)
+- [x] 6.4 `ConcurrentExpelIT` падает, если редактирование не дождалось сигнала теста; без `@Lock` тест по-прежнему
+  падает со статусом `ACTIVE` (п. 10)
+- [x] 6.5 Из `design.md` убран пункт о ручной проверке на машине автора (п. 12)
+
 ## Workflow follow-up
 
 - Архивировать изменение, влить `fix/lab1-contract` в dev через `git merge --no-ff` по разрешению пользователя.
