@@ -2,17 +2,17 @@
 
 ## 1. Строгие типы в теле запроса
 
-- [ ] 1.1 Матрица типов в `StudentApiIT` (`@MethodSource`): каждое из пяти строковых полей получает `123`, `1.5`, `true`,
+- [x] 1.1 Матрица типов в `StudentApiIT` (`@MethodSource`): каждое из пяти строковых полей получает `123`, `1.5`, `true`,
   `[]`, `{}` на приёме, редактировании и переводе (`groupName`); `course` получает `"3"`, `2.9`, `true` на приёме и переводе.
   Проверка: 400 с ProblemDetail, после приёма `count()` равен нулю, после редактирования и перевода `row(id)` равен строке
   до запроса. Матрица заменяет `nonIntegerCourseOnAdmitReturns400` и `nonIntegerCourseOnTransferReturns400`
-- [ ] 1.2 Тест сценария «Отчество null»: приём и редактирование с `"middleName": null` проходят, в БД `middle_name` пустой
-- [ ] 1.3 Матрица запущена до исправления через failsafe (`-Dit.test=StudentApiIT`) и падает на строковых полях;
+- [x] 1.2 Тест сценария «Отчество null»: приём и редактирование с `"middleName": null` проходят, в БД `middle_name` пустой
+- [x] 1.3 Матрица запущена до исправления через failsafe (`-Dit.test=StudentApiIT`) и падает на строковых полях;
   число упавших случаев записано в коммит теста
 - [ ] 1.4 `JacksonConfiguration`: `JsonMapperBuilderCustomizer` с `CoercionAction.Fail` для `LogicalType.Textual`
   и входных форм `Integer`, `Float`, `Boolean`; комментарий у `allow-coercion-of-scalars` в `application.yaml`
   объясняет, почему строки настроены отдельно. Проверка: матрица из 1.1 и тест из 1.2 проходят
-- [ ] 1.5 Тест сценариев «Нечисловой идентификатор» (400 и `application/problem+json` для `GET /api/students/abc`
+- [x] 1.5 Тест сценариев «Нечисловой идентификатор» (400 и `application/problem+json` для `GET /api/students/abc`
   и `POST /api/students/abc/transfer`) и «Изменение неизвестного студента» (уже есть `modifyingUnknownStudentReturns404`)
 - [ ] 1.6 Ручная проверка на сервисе, запущенном локально против Docker-базы: `POST /api/students` с `"firstName": 123`
   и с `"groupName": true` отвечает 400, `SELECT count(*) FROM students` в контейнере `db` не вырос; корректный приём отвечает 201
