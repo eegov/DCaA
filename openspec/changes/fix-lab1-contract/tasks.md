@@ -9,7 +9,7 @@
 - [x] 1.2 Тест сценария «Отчество null»: приём и редактирование с `"middleName": null` проходят, в БД `middle_name` пустой
 - [x] 1.3 Матрица запущена до исправления через failsafe (`-Dit.test=StudentApiIT`) и падает на строковых полях;
   число упавших случаев записано в коммит теста
-- [ ] 1.4 `JacksonConfiguration`: `JsonMapperBuilderCustomizer` с `CoercionAction.Fail` для `LogicalType.Textual`
+- [x] 1.4 `JacksonConfiguration`: `JsonMapperBuilderCustomizer` с `CoercionAction.Fail` для `LogicalType.Textual`
   и входных форм `Integer`, `Float`, `Boolean`; комментарий у `allow-coercion-of-scalars` в `application.yaml`
   объясняет, почему строки настроены отдельно. Проверка: матрица из 1.1 и тест из 1.2 проходят
 - [x] 1.5 Тест сценариев «Нечисловой идентификатор» (400 и `application/problem+json` для `GET /api/students/abc`
