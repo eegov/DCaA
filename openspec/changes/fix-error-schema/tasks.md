@@ -40,6 +40,13 @@
 - [ ] 3.4 Схлопывание и проверка правок по нему (шаги 4-6 скилла `code-review`), затем повторный `./mvnw verify`
   проходит на итоговом коде ветки
 
+## 4. Исправления по ревью, раунд 1 (`docs/reviews/fix-error-schema-mockito-agent.md`)
+
+- [x] 4.1 Путь к агенту Mockito в `argLine` surefire и failsafe взят в кавычки: с jar в каталоге с пробелами
+  (`-Dorg.mockito:mockito-core:jar=.../agent dir with space/...`) `./mvnw test` проходит, форк получает весь путь (п. 10)
+- [x] 4.2 `design.md`, Risks: без цели `properties` в `-javaagent` попадает строка `${org.mockito:mockito-core:jar}`,
+  а не пустой путь (п. 12)
+
 ## Workflow follow-up
 
 - Архивировать изменение, влить `fix/error-schema-mockito-agent` в dev через `git merge --no-ff` по разрешению пользователя.
