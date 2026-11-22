@@ -2,10 +2,14 @@ package ru.dcaa.students;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +20,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Сценарии спецификаций student-records и service-runtime (документация API).
@@ -25,6 +31,10 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 @AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
 class StudentApiIT {
+
+    private static final JsonMapper JSON = JsonMapper.shared();
+
+    enum BodyOperation { ADMIT, UPDATE, TRANSFER }
 
     @Autowired
     MockMvcTester mvc;
@@ -118,12 +128,30 @@ class StudentApiIT {
     }
 
     @Test
+    void nonNumericIdReturns400() {
+        long id = admit("100");
+        Map<String, Object> before = row(id);
+
+        assertProblem(mvc.get().uri("/api/students/abc").exchange(), HttpStatus.BAD_REQUEST);
+        assertProblem(put("/api/students/abc", updateJson("101")), HttpStatus.BAD_REQUEST);
+        assertProblem(post("/api/students/abc/transfer", transferJson(3)), HttpStatus.BAD_REQUEST);
+        assertProblem(mvc.post().uri("/api/students/abc/expel").exchange(), HttpStatus.BAD_REQUEST);
+        assertProblem(mvc.delete().uri("/api/students/abc").exchange(), HttpStatus.BAD_REQUEST);
+        assertThat(count()).isEqualTo(1);
+        assertThat(row(id)).isEqualTo(before);
+    }
+
+    @Test
     void modifyingUnknownStudentReturns404() {
+        long id = admit("100");
+        Map<String, Object> before = row(id);
+
         assertProblem(put("/api/students/999", updateJson("101")), HttpStatus.NOT_FOUND);
         assertProblem(transfer(999, 3), HttpStatus.NOT_FOUND);
         assertProblem(expel(999), HttpStatus.NOT_FOUND);
         assertProblem(delete(999), HttpStatus.NOT_FOUND);
-        assertThat(count()).isZero();
+        assertThat(count()).isEqualTo(1);
+        assertThat(row(id)).isEqualTo(before);
     }
 
     // --- Редактирование ---
@@ -136,10 +164,12 @@ class StudentApiIT {
 
         assertThat(result).hasStatusOk();
         assertThat(result).bodyJson().extractingPath("$.lastName").isEqualTo("Петров");
+        assertThat(result).bodyJson().extractingPath("$.middleName").isNull();
         assertThat(result).bodyJson().extractingPath("$.course").isEqualTo(4);
         assertThat(row(id)).containsEntry("record_book_number", "101")
                 .containsEntry("last_name", "Петров")
                 .containsEntry("group_name", "ПИбд-42")
+                .containsEntry("middle_name", null)
                 .containsEntry("course", 4);
     }
 
@@ -289,22 +319,58 @@ class StudentApiIT {
         assertThat(count()).isZero();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"2.9", "\"3\""})
-    void nonIntegerCourseOnAdmitReturns400(String course) {
-        assertProblem(post("/api/students", admitJson("100").replace("\"course\": 4", "\"course\": " + course)),
-                HttpStatus.BAD_REQUEST);
-        assertThat(count()).isZero();
+    /**
+     * Сценарии «Текстовое поле не строкой» и «Курс не целым числом»: каждое поле тела получает каждое значение
+     * чужого типа на каждой операции, где это поле есть.
+     */
+    static Stream<Arguments> valuesOfAnotherType() {
+        List<String> notStrings = List.of("123", "1.5", "true", "[]", "{}");
+        List<String> notIntegers = List.of("\"3\"", "2.9", "true");
+        Stream.Builder<Arguments> rows = Stream.builder();
+        for (String field : List.of("recordBookNumber", "lastName", "firstName", "middleName", "groupName")) {
+            for (String value : notStrings) {
+                rows.add(Arguments.of(BodyOperation.ADMIT, field, value));
+                rows.add(Arguments.of(BodyOperation.UPDATE, field, value));
+            }
+        }
+        for (String value : notStrings) {
+            rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", value));
+        }
+        for (String value : notIntegers) {
+            rows.add(Arguments.of(BodyOperation.ADMIT, "course", value));
+            rows.add(Arguments.of(BodyOperation.TRANSFER, "course", value));
+        }
+        return rows.build();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"2.9", "\"3\""})
-    void nonIntegerCourseOnTransferReturns400(String course) {
+    @ParameterizedTest(name = "{0}: {1} = {2}")
+    @MethodSource("valuesOfAnotherType")
+    void valueOfAnotherTypeReturns400AndChangesNothing(BodyOperation operation, String field, String value) {
+        if (operation == BodyOperation.ADMIT) {
+            assertProblem(post("/api/students", withField(admitJson("100"), field, value)), HttpStatus.BAD_REQUEST);
+            assertThat(count()).isZero();
+            return;
+        }
         long id = admit("100");
+        Map<String, Object> before = row(id);
 
-        assertProblem(post("/api/students/" + id + "/transfer", "{\"course\": " + course + ", \"groupName\": \"ПИбд-31\"}"),
-                HttpStatus.BAD_REQUEST);
-        assertThat(row(id)).containsEntry("course", 4).containsEntry("group_name", "ПИбд-41");
+        MvcTestResult result = operation == BodyOperation.UPDATE
+                ? put("/api/students/" + id, withField(updateJson("101"), field, value))
+                : post("/api/students/" + id + "/transfer", withField(transferJson(3), field, value));
+
+        assertProblem(result, HttpStatus.BAD_REQUEST);
+        assertThat(row(id)).isEqualTo(before);
+    }
+
+    @Test
+    void nullMiddleNameIsAccepted() {
+        String json = admitJson("100").replace("\"Иванович\"", "null");
+
+        MvcTestResult result = post("/api/students", json);
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.middleName").isNull();
+        assertThat(row(1)).containsEntry("middle_name", null);
     }
 
     @Test
@@ -322,10 +388,8 @@ class StudentApiIT {
                 .hasStatus(HttpStatus.FOUND).hasRedirectedUrl("/swagger-ui/index.html");
         assertThat(mvc.get().uri("/swagger-ui/index.html").exchange()).hasStatusOk();
 
-        MvcTestResult openApi = mvc.get().uri("/v3/api-docs").exchange();
-        assertThat(openApi).hasStatusOk();
-        assertThat(openApi).bodyJson().extractingPath("$.paths").asMap()
-                .containsKeys("/api/students", "/api/students/{id}");
+        // Пути и коды ответов в описании проверяет OpenApiIT.
+        assertThat(mvc.get().uri("/v3/api-docs").exchange()).hasStatusOk();
     }
 
     // --- Вспомогательные методы ---
@@ -357,8 +421,7 @@ class StudentApiIT {
     }
 
     private MvcTestResult transfer(long id, int course) {
-        return post("/api/students/" + id + "/transfer",
-                "{\"course\": %d, \"groupName\": \"ПИбд-%d1\"}".formatted(course, course));
+        return post("/api/students/" + id + "/transfer", transferJson(course));
     }
 
     private MvcTestResult post(String uri, String json) {
@@ -382,6 +445,17 @@ class StudentApiIT {
                 {"recordBookNumber": "%s", "lastName": "Иванов", "firstName": "Иван",
                  "middleName": "Иванович", "groupName": "ПИбд-41", "course": 4}
                 """.formatted(recordBookNumber);
+    }
+
+    /** Тело, в котором поле field заменено JSON-значением value. */
+    private static String withField(String json, String field, String value) {
+        ObjectNode body = (ObjectNode) JSON.readTree(json);
+        body.set(field, JSON.readTree(value));
+        return JSON.writeValueAsString(body);
+    }
+
+    private static String transferJson(int course) {
+        return "{\"course\": %d, \"groupName\": \"ПИбд-%d1\"}".formatted(course, course);
     }
 
     private static String updateJson(String recordBookNumber) {
