@@ -60,6 +60,11 @@
 - [x] 6.3 Поле `paths` в `OpenApiIT` удалено, тест читает `apiDocs` (п. 4)
 - [x] 6.4 Строка javadoc `StudentController` о схеме ошибки удалена (п. 5)
 
+## 7. Исправления по ревью, проверка правок
+
+- [x] 7.1 `design.md`, Decisions: проверка состава ловит класс Spring, когда на него ссылаются все ответы;
+  при одной такой ссылке имя `ProblemDetail` остаётся за record и документ верен (п. 4)
+
 ## Workflow follow-up
 
 - Архивировать изменение, влить `fix/error-schema-mockito-agent` в dev через `git merge --no-ff` по разрешению пользователя.
