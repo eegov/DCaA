@@ -1,6 +1,6 @@
 # Обвязка агента
 
-Агент: Claude Code. Обвязка здесь понимается как «упряжь»: всё, что надето на готового агента,
+Агенты: Claude Code, а также Codex (правила и скиллы общие, остальное ниже в «Codex»). Обвязка здесь понимается как «упряжь»: всё, что надето на готового агента,
 чтобы он работал по правилам этого проекта (гл. 3 «Агенты и вайб-кодинг»). Сам агентный цикл чужой,
 правила, процедуры, проверки и границы свои.
 
@@ -11,6 +11,7 @@
 java -version                                  # нужен JDK 25; сборка проверит это сама
 git config core.hooksPath .githooks            # git-хуки проекта
 git config merge.ff false                      # merge всегда с merge-коммитом: при fast-forward pre-merge-commit не срабатывает
+sh .githooks/post-checkout 0 0 1               # ссылка .agents/skills для Codex; дальше её поддерживает сам хук
 npm i -g @fission-ai/openspec@1.16.0           # та же версия, что сгенерировала скиллы
 openspec config set delivery skills            # только скиллы, без дублирующих slash-команд
 ```
@@ -22,7 +23,8 @@ Git Bash (его требует сам Claude Code) и Node.js в `PATH`.
 
 | Часть | Где лежит | Что делает | Почему именно так |
 |---|---|---|---|
-| Файл правил | `CLAUDE.md` (`AGENTS.md` ссылается на него) | Подкладывается в контекст на каждом ходу: что за проект, инварианты, ловушки, как проверить | Только то, что агент не узнает из кода (гл. 10). Каждый запрет с причиной (гл. 11) |
+| Файл правил | `AGENTS.md`; `CLAUDE.md` состоит из строки `@AGENTS.md` | Подкладывается в контекст на каждом ходу: что за проект, инварианты, ловушки, как проверить | Только то, что агент не узнает из кода (гл. 10). Каждый запрет с причиной (гл. 11). Текст в одном файле: Codex читает только `AGENTS.md` и импорты не разворачивает, Claude Code при наличии `CLAUDE.md` читает его и разворачивает импорт |
+| Ссылка на скиллы | `.agents/skills` → `.claude/skills`, создаёт `.githooks/post-checkout` | Codex берёт скиллы из `.agents/skills`, Claude Code из `.claude/skills`: оба видят одну папку | Копия разошлась бы с оригиналом. Git не хранит junction, поэтому ссылку создаёт хук при переключении ветки и на `git worktree add`, а `.agents/` в `.gitignore`. После переноса папки проекта хук пересоздаёт ссылку |
 | Спецификации | `openspec/` | Требования и сценарии до кода; изменение проходит propose → apply → ревью → archive | Требование преподавателя. Код сверяется со спекой, а не с перепиской |
 | Скиллы OpenSpec | `.claude/skills/openspec-*` | Процедуры propose, apply, explore, update, sync, archive | Сгенерированы `openspec init --tools claude`, мы их не писали. Режим `delivery: skills`, чтобы не было дублей в виде slash-команд |
 | Скилл `code-review` | `.claude/skills/code-review/` | Цикл ревью: раунды до чистого результата, затем «схлопывание», затем проверка правок по нему; исправления каждого прохода записываются задачами в `tasks.md` | Нельзя быть себе судьёй (гл. 22) |
@@ -38,6 +40,15 @@ Git Bash (его требует сам Claude Code) и Node.js в `PATH`.
   на этапе explore (свежая документация Liquibase, Spring, OpenSpec). Проверка: `agent-reach check --text`.
   Веб-поиск идёт через сервис Exa, чтение страниц через Jina Reader: запросы уходят третьим сторонам,
   поэтому ничего приватного в них не передаём. Каналы с логином копируют сессию из Chrome, их не подключаем.
+
+## Codex
+Общее с Claude Code: правила (`AGENTS.md`), скиллы через ссылку `.agents/skills`, OpenSpec и git-хуки.
+Только у Claude Code: субагент `reviewer`, хуки `guard.js` и `session-start.sh`, права из `.claude/settings.json`.
+Поэтому в Codex шлюз ревью и формат коммитов держат git-хуки (merge в dev без отчёта ревью не пройдёт),
+а запреты `guard.js` (`down -v`, `--no-verify`, `.env`, правка влитых миграций) остаются только текстом правил.
+OpenSpec генерирует скиллы только для Claude (`--tools claude`): Codex читает ту же папку через ссылку,
+а вторая цель записала бы те же файлы второй раз в ту же папку.
+Codex пропускает SKILL.md с BOM, поэтому скиллы не сохраняем из PowerShell 5.1 (`Set-Content -Encoding utf8`).
 
 ## Рабочий цикл
 
@@ -61,7 +72,7 @@ Git Bash (его требует сам Claude Code) и Node.js в `PATH`.
 Отчёты лежат в `docs/reviews/`, по ним видно, что нашли и что исправили.
 
 ## Как ставить задачу агенту коротко
-Контекст проекта агент берёт из `CLAUDE.md`, состояние из хука SessionStart, требования из OpenSpec.
+Контекст проекта агент берёт из `AGENTS.md`, состояние из хука SessionStart, требования из OpenSpec.
 Поэтому запрос содержит только то, чего в репозитории нет:
 
 ```
@@ -87,5 +98,7 @@ git switch dev; git commit --allow-empty -m "test: x"            # отказ pr
 '{"tool_name":"Bash","tool_input":{"command":"git commit --no-verify -m x"}}' | node .claude/hooks/guard.js   # exit 2
 '{"tool_name":"PowerShell","tool_input":{"command":"Add-Content src/main/resources/db/changelog/001-create-students.sql x"}}' | node .claude/hooks/guard.js   # exit 2
 '{"tool_name":"PowerShell","tool_input":{"command":"Get-Content src/main/resources/db/changelog/001-create-students.sql"}}' | node .claude/hooks/guard.js   # exit 0
+Get-ChildItem .agents\skills                                       # те же скиллы, что в .claude\skills
+codex exec "Какие скиллы проекта тебе доступны?"                   # code-review и openspec-* в ответе
 ```
 Код выхода в PowerShell: `$LASTEXITCODE`.
