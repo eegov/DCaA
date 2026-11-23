@@ -18,6 +18,8 @@ const root = process.env.CLAUDE_PROJECT_DIR || run('git rev-parse --show-topleve
 if (!root) process.exit(0);
 
 const branch = run('git branch --show-current', root);
+// Не репозиторий или нет git: печатать нечего.
+if (branch === null) process.exit(0);
 console.log(`Текущая ветка: ${branch}`);
 if (branch === 'master' || branch === 'dev') {
   console.log('ВНИМАНИЕ: перед правками создай ветку от dev: git switch -c feature/<имя> dev');

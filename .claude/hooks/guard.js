@@ -187,19 +187,22 @@ if (call.tool_name === 'Bash' || call.tool_name === 'PowerShell') {
 // Файлы, которые меняет вызов. Edit / Write / MultiEdit Claude передают file_path, apply_patch Codex передаёт
 // текст патча в command: пути стоят в строках *** Add/Update/Delete File: и *** Move to:, от cwd сессии.
 const files = call.tool_name === 'apply_patch'
-  ? [...(call.tool_input.command || '').matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)]
+  ? [...(call.tool_input.command || '').matchAll(/^\s*\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)]
     .map((m) => path.resolve(call.cwd, m[1]))
   : [call.tool_input.file_path || ''];
 
+// Windows не различает регистр в путях и срезает точки и пробелы в конце имени: .ENV и ".env." это тот же .env.
+const normalize = (p) => p.split(path.sep).join('/').replace(/[. ]+$/, '').toLowerCase();
 for (const file of files) {
-  const relative = path.relative(projectDir, file).split(path.sep).join('/');
-  // Claude правку этого файла запрещает deny в .claude/settings.json, у Codex такого списка нет.
+  const relative = normalize(path.relative(projectDir, file));
+  // У Claude правку .env запрещает ещё и deny в .claude/settings.json, у Codex такого списка нет.
   if (relative === '.env') {
     deny('в .env лежат локальные пароли, агент их не меняет. Пример значений в .env.example');
   }
   // Changeset, который уже есть в ветке dev, менять нельзя.
-  if (relative.startsWith(CHANGELOG_DIR) && changesetsInDev().includes(relative)) {
-    deny(`${relative} уже влит в dev и мог быть применён. Создай новый changeset по образцу 001 и подключи его в db.changelog-master.yaml`);
+  const merged = relative.startsWith(CHANGELOG_DIR) && changesetsInDev().find((f) => normalize(f) === relative);
+  if (merged) {
+    deny(`${merged} уже влит в dev и мог быть применён. Создай новый changeset по образцу 001 и подключи его в db.changelog-master.yaml`);
   }
 }
 process.exit(0);
