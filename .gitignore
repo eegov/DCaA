@@ -10,5 +10,3 @@ target/
 # прочее
 node_modules/
 *.log
-# ссылка на .claude/skills для Codex, её создаёт .githooks/post-checkout
-.agents/

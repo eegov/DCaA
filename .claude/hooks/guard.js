@@ -1,7 +1,7 @@
 // Хук PreToolUse: Claude Code запускает его перед каждым вызовом Bash, PowerShell, Edit, Write, MultiEdit.
 // На вход (stdin) приходит JSON вызова: { tool_name, tool_input: { command | file_path, ... } }.
 // Ответ кодом выхода: 0 разрешает вызов, 2 запрещает. Текст из stderr агент получает как причину отказа
-// и может исправить действие. Правила здесь про необратимые действия: их нельзя доверять тексту в CLAUDE.md.
+// и может исправить действие. Правила здесь про необратимые действия: их нельзя доверять тексту в AGENTS.md.
 const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');

@@ -1,6 +1,6 @@
 # Обвязка агента
 
-Агенты: Claude Code, а также Codex (правила и скиллы общие, остальное ниже в «Codex»). Обвязка здесь понимается как «упряжь»: всё, что надето на готового агента,
+Агенты: Claude Code, а также Codex (правила общие, скиллы после подключения ниже, остальное в «Codex»). Обвязка здесь понимается как «упряжь»: всё, что надето на готового агента,
 чтобы он работал по правилам этого проекта (гл. 3 «Агенты и вайб-кодинг»). Сам агентный цикл чужой,
 правила, процедуры, проверки и границы свои.
 
@@ -11,7 +11,7 @@
 java -version                                  # нужен JDK 25; сборка проверит это сама
 git config core.hooksPath .githooks            # git-хуки проекта
 git config merge.ff false                      # merge всегда с merge-коммитом: при fast-forward pre-merge-commit не срабатывает
-sh .githooks/post-checkout 0 0 1               # ссылка .agents/skills для Codex; дальше её поддерживает сам хук
+& "$env:ProgramFiles\Git\bin\sh.exe" .githooks/post-checkout 0 0 1   # ссылка .agents/skills для Codex; дальше её поддерживает сам хук
 npm i -g @fission-ai/openspec@1.16.0           # та же версия, что сгенерировала скиллы
 openspec config set delivery skills            # только скиллы, без дублирующих slash-команд
 ```
@@ -24,7 +24,7 @@ Git Bash (его требует сам Claude Code) и Node.js в `PATH`.
 | Часть | Где лежит | Что делает | Почему именно так |
 |---|---|---|---|
 | Файл правил | `AGENTS.md`; `CLAUDE.md` состоит из строки `@AGENTS.md` | Подкладывается в контекст на каждом ходу: что за проект, инварианты, ловушки, как проверить | Только то, что агент не узнает из кода (гл. 10). Каждый запрет с причиной (гл. 11). Текст в одном файле: Codex читает только `AGENTS.md` и импорты не разворачивает, Claude Code при наличии `CLAUDE.md` читает его и разворачивает импорт |
-| Ссылка на скиллы | `.agents/skills` → `.claude/skills`, создаёт `.githooks/post-checkout` | Codex берёт скиллы из `.agents/skills`, Claude Code из `.claude/skills`: оба видят одну папку | Копия разошлась бы с оригиналом. Git не хранит junction, поэтому ссылку создаёт хук при переключении ветки и на `git worktree add`, а `.agents/` в `.gitignore`. После переноса папки проекта хук пересоздаёт ссылку |
+| Ссылка на скиллы | `.agents/skills` → `.claude/skills`, создаёт `.githooks/post-checkout` | Codex берёт скиллы из `.agents/skills`, Claude Code из `.claude/skills`: оба видят одну папку | Копия разошлась бы с оригиналом. Git не хранит junction, поэтому ссылку создаёт хук при переключении ветки и на `git worktree add`. Без этого шага (свежий клон) Codex скиллов проекта не видит. Git for Windows заходит внутрь junction, поэтому хук вписывает `/.agents/` в `.git/info/exclude`: он общий для всех веток, а `.gitignore` старых веток о ссылке не знает. После переноса папки проекта ссылка битая до следующего переключения ветки или ручного запуска хука |
 | Спецификации | `openspec/` | Требования и сценарии до кода; изменение проходит propose → apply → ревью → archive | Требование преподавателя. Код сверяется со спекой, а не с перепиской |
 | Скиллы OpenSpec | `.claude/skills/openspec-*` | Процедуры propose, apply, explore, update, sync, archive | Сгенерированы `openspec init --tools claude`, мы их не писали. Режим `delivery: skills`, чтобы не было дублей в виде slash-команд |
 | Скилл `code-review` | `.claude/skills/code-review/` | Цикл ревью: раунды до чистого результата, затем «схлопывание», затем проверка правок по нему; исправления каждого прохода записываются задачами в `tasks.md` | Нельзя быть себе судьёй (гл. 22) |
@@ -42,12 +42,17 @@ Git Bash (его требует сам Claude Code) и Node.js в `PATH`.
   поэтому ничего приватного в них не передаём. Каналы с логином копируют сессию из Chrome, их не подключаем.
 
 ## Codex
-Общее с Claude Code: правила (`AGENTS.md`), скиллы через ссылку `.agents/skills`, OpenSpec и git-хуки.
-Только у Claude Code: субагент `reviewer`, хуки `guard.js` и `session-start.sh`, права из `.claude/settings.json`.
-Поэтому в Codex шлюз ревью и формат коммитов держат git-хуки (merge в dev без отчёта ревью не пройдёт),
-а запреты `guard.js` (`down -v`, `--no-verify`, `.env`, правка влитых миграций) остаются только текстом правил.
-OpenSpec генерирует скиллы только для Claude (`--tools claude`): Codex читает ту же папку через ссылку,
-а вторая цель записала бы те же файлы второй раз в ту же папку.
+Общее с Claude Code: правила (`AGENTS.md`), OpenSpec, git-хуки и, после шага подключения, скиллы через ссылку `.agents/skills`.
+Только у Claude Code: субагент `reviewer`, хуки `guard.js` и `session-start.sh`, права из `.claude/settings.json`. Отсюда:
+- ревью (`code-review`) идёт в Claude Code: скилл требует субагента `reviewer` и запрещает ревью в своём контексте.
+  Если Codex доведёт ветку без ревью, `pre-merge-commit` не пустит её в dev;
+- запреты `guard.js` в Codex держит только строка в `AGENTS.md` («Ловушки»), кодом их никто не проверяет;
+- состояние в начале сессии Codex смотрит сам (`git status`, `openspec list`), об этом тоже строка в `AGENTS.md`.
+Скиллы в Codex вызываются как `$openspec-propose`, а не `/openspec-propose`.
+OpenSpec генерирует скиллы только для Claude (`--tools claude`). Через ссылку OpenSpec 1.16 видит и вторую цель
+(«Other / Universal», `.agents`); сейчас `openspec update --dry-run` пишет «No changes», но после обновления OpenSpec
+он может записать в ту же папку второй вариант скиллов: после `openspec update` смотри `git diff .claude/skills`.
+`git clean -x` удалит ссылку как игнорируемую и, вероятно, зайдёт внутрь junction (не проверено); скиллы в git, их вернёт `git restore`.
 Codex пропускает SKILL.md с BOM, поэтому скиллы не сохраняем из PowerShell 5.1 (`Set-Content -Encoding utf8`).
 
 ## Рабочий цикл
