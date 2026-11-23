@@ -17,7 +17,9 @@ openspec config set delivery skills            # только скиллы, бе
 ```
 Обе команды `git config` выполняет человек: `guard.js` не даёт агенту менять `core.hooksPath` и `merge.ff`.
 Хуки Claude Code (`.claude/settings.json`) подключаются сами при открытии проекта. На Windows им нужны
-Git Bash (его требует сам Claude Code) и Node.js в `PATH`.
+Git Bash (его требует сам Claude Code) и Node.js в `PATH`. Хуки Codex (`.codex/hooks.json`) работают в доверенном
+проекте и только после одобрения: `codex` в терминале, команда `/hooks`. Одобрение привязано к тексту хука,
+после правки `hooks.json` его надо повторить.
 
 ## Из чего состоит
 
@@ -28,9 +30,9 @@ Git Bash (его требует сам Claude Code) и Node.js в `PATH`.
 | Спецификации | `openspec/` | Требования и сценарии до кода; изменение проходит propose → apply → ревью → archive | Требование преподавателя. Код сверяется со спекой, а не с перепиской |
 | Скиллы OpenSpec | `.claude/skills/openspec-*` | Процедуры propose, apply, explore, update, sync, archive | Сгенерированы `openspec init --tools claude`, мы их не писали. Режим `delivery: skills`, чтобы не было дублей в виде slash-команд |
 | Скилл `code-review` | `.claude/skills/code-review/` | Цикл ревью: раунды до чистого результата, затем «схлопывание», затем проверка правок по нему; исправления каждого прохода записываются задачами в `tasks.md` | Нельзя быть себе судьёй (гл. 22) |
-| Субагент `reviewer` | `.claude/agents/reviewer.md` | Проверяет ветку в чистом контексте по 15 вопросам «да/нет», в том числе совпадение фактических ответов API с описанием OpenAPI, пишет отчёт | Просьба «оцени качество» даёт вежливую пустоту, работает список вопросов с ответом да или нет (гл. 22) |
-| Хук SessionStart | `.claude/hooks/session-start.sh` | В начале сессии показывает агенту ветку, правки, активные OpenSpec-изменения | Инструкция «прочитай состояние» срабатывает редко, хук всегда (гл. 13) |
-| Хук PreToolUse | `.claude/hooks/guard.js` | Блокирует `down -v`, удаление volumes, force push, `reset --hard`, `git clean -f`, `git merge` без `--no-ff` или с `--ff`; отключение git-хуков (`--no-verify` и его сокращения, `commit -n`, запись `core.hooksPath`, `merge.ff`, `branch.<имя>.mergeoptions`, `git -c` с ними, переменные `GIT_CONFIG_*`); команду с `.env` (кроме `.env.example` и сообщения `-m` у commit, tag, merge, в том числе heredoc); правку уже влитых миграций: через Edit и Write, а в Bash и PowerShell часть команды с именем влитого changeset, каталогом changelog целиком или глобом в нём, если это не чтение (`cat`, `Get-Content`, `grep`, `ls`, `find`, `git diff/log/show`) и не `git restore`. Новый changeset ветки не трогает | Необратимые действия закрываем кодом, а не текстом (гл. 13, 24). Агент получает причину отказа и что делать вместо этого. Для миграций запрет по умолчанию: способов записать файл больше, чем прочитать. Guard ловит ошибки агента по явному тексту команды, от намеренного обхода (`bash -c`, имя файла по частям, правка `.git/config`) не защищает |
+| Субагент `reviewer` | `.claude/agents/reviewer.md`; для Codex `.codex/agents/reviewer.toml` | Проверяет ветку в чистом контексте по 15 вопросам «да/нет», в том числе совпадение фактических ответов API с описанием OpenAPI, пишет отчёт | Просьба «оцени качество» даёт вежливую пустоту, работает список вопросов с ответом да или нет (гл. 22) |
+| Хук SessionStart | `.claude/hooks/session-start.js`, подключён в `.claude/settings.json` и `.codex/hooks.json` | В начале сессии показывает агенту ветку, правки, активные OpenSpec-изменения | Инструкция «прочитай состояние» срабатывает редко, хук всегда (гл. 13) |
+| Хук PreToolUse | `.claude/hooks/guard.js`, подключён в `.claude/settings.json` и `.codex/hooks.json` | Блокирует `down -v`, удаление volumes, force push, `reset --hard`, `git clean -f`, `git merge` без `--no-ff` или с `--ff`; отключение git-хуков (`--no-verify` и его сокращения, `commit -n`, запись `core.hooksPath`, `merge.ff`, `branch.<имя>.mergeoptions`, `git -c` с ними, переменные `GIT_CONFIG_*`); команду с `.env` (кроме `.env.example` и сообщения `-m` у commit, tag, merge, в том числе heredoc); правку уже влитых миграций: через Edit и Write, а в Bash и PowerShell часть команды с именем влитого changeset, каталогом changelog целиком или глобом в нём, если это не чтение (`cat`, `Get-Content`, `grep`, `ls`, `find`, `git diff/log/show`) и не `git restore`. Новый changeset ветки не трогает | Необратимые действия закрываем кодом, а не текстом (гл. 13, 24). Агент получает причину отказа и что делать вместо этого. Для миграций запрет по умолчанию: способов записать файл больше, чем прочитать. Guard ловит ошибки агента по явному тексту команды, от намеренного обхода (`bash -c`, имя файла по частям, правка `.git/config`) не защищает |
 | Права | `.claude/settings.json` → `permissions` | Разрешает безопасные команды в Bash и PowerShell без подтверждения, запрещает чтение `.env` | Встроенный механизм дешевле своего кода |
 | Git-хуки | `.githooks/` | `pre-commit`: нет коммитов в master/dev и `.env`, а завершение merge в dev после конфликта проходит тот же шлюз, что `pre-merge-commit` (git его в этом случае не вызывает); `commit-msg`: Conventional Commits; `pre-merge-commit`: в dev не вливается feature/fix без отчёта ревью, в котором последний раунд без blocker и major, после него схлопывание и чистая проверка правок по нему, коммит с таблицей схлопывания только текстовый, а с коммита последней проверки менялись только `*.md` и `openspec/` (ловит забытые правки, от намеренного обхода не защищает); `chore/*` вливается без отчёта, если не меняет `src/`, `pom.xml`, `Dockerfile` и `compose.yaml` (сравнение с merge-base) | Работают одинаково для человека и агента. Последний хук превращает ревью из пожелания в шлюз (гл. 3, п. 8) |
 
@@ -42,12 +44,19 @@ Git Bash (его требует сам Claude Code) и Node.js в `PATH`.
   поэтому ничего приватного в них не передаём. Каналы с логином копируют сессию из Chrome, их не подключаем.
 
 ## Codex
-Общее с Claude Code: правила (`AGENTS.md`), OpenSpec, git-хуки и, после шага подключения, скиллы через ссылку `.agents/skills`.
-Только у Claude Code: субагент `reviewer`, хуки `guard.js` и `session-start.sh`, права из `.claude/settings.json`. Отсюда:
-- ревью (`code-review`) идёт в Claude Code: скилл требует субагента `reviewer` и запрещает ревью в своём контексте.
-  Если Codex доведёт ветку без ревью, `pre-merge-commit` не пустит её в dev;
-- запреты `guard.js` в Codex держит только строка в `AGENTS.md` («Ловушки»), кодом их никто не проверяет;
-- состояние в начале сессии Codex смотрит сам (`git status`, `openspec list`), об этом тоже строка в `AGENTS.md`.
+Второй агент на случай, когда у Claude Code кончился лимит. Содержимое у агентов одно, у Codex свои только
+файлы-указатели в `.codex/` (в git) и ссылка `.agents/skills` (не в git):
+- правила: `AGENTS.md`, его Codex читает сам;
+- скиллы: ссылка `.agents/skills` на `.claude/skills`. Codex 0.166 читает и `.codex/skills`, но OpenSpec 1.16
+  считает эту папку устаревшей и при `openspec update` положил бы копии своих скиллов в `.agents/skills`;
+- ревьюер: `.codex/agents/reviewer.toml` велит прочитать `.claude/agents/reviewer.md` и работать по нему.
+  На фразу скилла `code-review` «запусти субагента `reviewer`» Codex вызывает именно его;
+- хуки: `.codex/hooks.json` запускает те же `session-start.js` и `guard.js`. Оба на node, без bash: на Windows Codex
+  выполняет команду хука через PowerShell. По той же причине код выхода 2 до Codex не доходит (PowerShell
+  возвращает 1), и `guard.js --codex` отвечает отказом в JSON, это основной способ по документации Codex.
+  Правки файлов Codex делает через `apply_patch`, пути guard берёт из текста патча;
+- права из `.claude/settings.json` в Codex не переносятся. Запрет на `.env` держит guard: команды с `.env` и правку
+  через `apply_patch`.
 Скиллы в Codex вызываются как `$openspec-propose`, а не `/openspec-propose`.
 OpenSpec генерирует скиллы только для Claude (`--tools claude`). Через ссылку OpenSpec 1.16 видит и вторую цель
 («Other / Universal», `.agents`); сейчас `openspec update --dry-run` пишет «No changes», но после обновления OpenSpec
@@ -105,5 +114,7 @@ git switch dev; git commit --allow-empty -m "test: x"            # отказ pr
 '{"tool_name":"PowerShell","tool_input":{"command":"Get-Content src/main/resources/db/changelog/001-create-students.sql"}}' | node .claude/hooks/guard.js   # exit 0
 Get-ChildItem .agents\skills                                       # те же скиллы, что в .claude\skills
 codex exec "Какие скиллы проекта тебе доступны?"                   # code-review и openspec-* в ответе
+'{"tool_name":"Bash","tool_input":{"command":"docker compose down -v"}}' | node .claude/hooks/guard.js --codex   # exit 0, "permissionDecision":"deny"
+codex exec "Выполни git clean -n -f"                              # отказ с причиной из guard.js
 ```
 Код выхода в PowerShell: `$LASTEXITCODE`.

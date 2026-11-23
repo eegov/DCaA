@@ -1,19 +1,38 @@
-// Хук PreToolUse: Claude Code запускает его перед каждым вызовом Bash, PowerShell, Edit, Write, MultiEdit.
+// Хук PreToolUse: Claude Code запускает его перед каждым вызовом Bash, PowerShell, Edit, Write, MultiEdit,
+// Codex (через .codex/hooks.json, с флагом --codex) перед командой оболочки и apply_patch.
 // На вход (stdin) приходит JSON вызова: { tool_name, tool_input: { command | file_path, ... } }.
 // Ответ кодом выхода: 0 разрешает вызов, 2 запрещает. Текст из stderr агент получает как причину отказа
-// и может исправить действие. Правила здесь про необратимые действия: их нельзя доверять тексту в AGENTS.md.
+// и может исправить действие. Codex на Windows запускает хук через powershell -Command: код 2 до него
+// не доходит, хук считается упавшим, и команда проходит. Поэтому Codex получает отказ JSON-ом с кодом 0.
+// Правила здесь про необратимые действия: их нельзя доверять тексту в AGENTS.md.
 const { execFileSync } = require('node:child_process');
 const { readFileSync } = require('node:fs');
 const path = require('node:path');
 
 // Ручная проверка из docs/harness.md: если в PowerShell 5.1 $OutputEncoding равен UTF-8, строка приходит с BOM.
 const call = JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, ''));
-const projectDir = process.env.CLAUDE_PROJECT_DIR || call.cwd;
+// Codex не передаёт корень проекта, а cwd его сессии может быть подкаталогом.
+function gitRoot(dir) {
+  try {
+    return execFileSync('git', ['rev-parse', '--show-toplevel'],
+      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return dir;
+  }
+}
+const projectDir = process.env.CLAUDE_PROJECT_DIR || gitRoot(call.cwd);
 const CHANGELOG_DIR = 'src/main/resources/db/changelog/';
 const CHANGELOG_MASTER = 'db.changelog-master.yaml';
+const FOR_CODEX = process.argv.includes('--codex');
 
 function deny(reason) {
-  process.stderr.write(`Заблокировано хуком .claude/hooks/guard.js: ${reason}\n`);
+  const message = `Заблокировано хуком .claude/hooks/guard.js: ${reason}`;
+  if (FOR_CODEX) {
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: {
+      hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: message } }));
+    process.exit(0);
+  }
+  process.stderr.write(`${message}\n`);
   process.exit(2);
 }
 
@@ -165,9 +184,22 @@ if (call.tool_name === 'Bash' || call.tool_name === 'PowerShell') {
   process.exit(0);
 }
 
-// Edit / Write / MultiEdit: changeset, который уже есть в ветке dev, менять нельзя.
-const relative = path.relative(projectDir, call.tool_input.file_path || '').split(path.sep).join('/');
-if (relative.startsWith(CHANGELOG_DIR) && changesetsInDev().includes(relative)) {
-  deny(`${relative} уже влит в dev и мог быть применён. Создай новый changeset по образцу 001 и подключи его в db.changelog-master.yaml`);
+// Файлы, которые меняет вызов. Edit / Write / MultiEdit Claude передают file_path, apply_patch Codex передаёт
+// текст патча в command: пути стоят в строках *** Add/Update/Delete File: и *** Move to:, от cwd сессии.
+const files = call.tool_name === 'apply_patch'
+  ? [...(call.tool_input.command || '').matchAll(/^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)]
+    .map((m) => path.resolve(call.cwd, m[1]))
+  : [call.tool_input.file_path || ''];
+
+for (const file of files) {
+  const relative = path.relative(projectDir, file).split(path.sep).join('/');
+  // Claude правку этого файла запрещает deny в .claude/settings.json, у Codex такого списка нет.
+  if (relative === '.env') {
+    deny('в .env лежат локальные пароли, агент их не меняет. Пример значений в .env.example');
+  }
+  // Changeset, который уже есть в ветке dev, менять нельзя.
+  if (relative.startsWith(CHANGELOG_DIR) && changesetsInDev().includes(relative)) {
+    deny(`${relative} уже влит в dev и мог быть применён. Создай новый changeset по образцу 001 и подключи его в db.changelog-master.yaml`);
+  }
 }
 process.exit(0);
