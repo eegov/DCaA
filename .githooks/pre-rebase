@@ -1,0 +1,12 @@
+#!/bin/sh
+# Git-хук pre-rebase: работает и для человека, и для любого агента.
+# Ветку, у которой уже есть отчёт ревью, не переписываем: rebase меняет коммиты, которые ревьюер проверил,
+# и sha «Правки после» из отчёта (скилл code-review, шаг 6) перестаёт указывать на ветку.
+# До ревью rebase своей ветки разрешён. Аргументы git: $1 upstream, $2 ветка (пусто, если текущая).
+branch=${2:-$(git branch --show-current)}
+[ -n "$branch" ] || exit 0
+report="docs/reviews/$(echo "$branch" | tr '/' '-').md"
+git cat-file -e "$branch:$report" 2>/dev/null || exit 0
+echo "pre-rebase: у ветки $branch уже есть отчёт ревью $report, rebase переписал бы проверенные коммиты."
+echo "Чтобы подтянуть dev, влей его в ветку: git merge --no-ff dev"
+exit 1
