@@ -6,7 +6,7 @@
 // не доходит, хук считается упавшим, и команда проходит. Поэтому Codex получает отказ JSON-ом с кодом 0.
 // Правила здесь про необратимые действия: их нельзя доверять тексту в AGENTS.md.
 const { execFileSync } = require('node:child_process');
-const { readFileSync } = require('node:fs');
+const { readFileSync, existsSync } = require('node:fs');
 const path = require('node:path');
 
 // Ручная проверка из docs/harness.md: если в PowerShell 5.1 $OutputEncoding равен UTF-8, строка приходит с BOM.
@@ -193,8 +193,16 @@ const files = call.tool_name === 'apply_patch'
 
 // Windows не различает регистр в путях и срезает точки и пробелы в конце имени: .ENV и ".env." это тот же .env.
 const normalize = (p) => p.split(path.sep).join('/').replace(/[. ]+$/, '').toLowerCase();
+// Путь считается от корня того checkout, где лежит файл: worktree в .claude/worktrees/ лежат внутри
+// основной папки, и от её корня changeset worktree выглядел бы как .claude/worktrees/<имя>/src/...
+// Новый файл ещё не существует, поэтому корень ищется от ближайшей существующей папки.
+function checkoutRoot(file) {
+  let dir = path.dirname(file);
+  while (!existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  return gitRoot(dir);
+}
 for (const file of files) {
-  const relative = normalize(path.relative(projectDir, file));
+  const relative = normalize(path.relative(checkoutRoot(file), file));
   // У Claude правку .env запрещает ещё и deny в .claude/settings.json, у Codex такого списка нет.
   if (relative === '.env') {
     deny('в .env лежат локальные пароли, агент их не меняет. Пример значений в .env.example');
