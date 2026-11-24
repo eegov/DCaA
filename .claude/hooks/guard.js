@@ -196,13 +196,27 @@ const normalize = (p) => p.split(path.sep).join('/').replace(/[. ]+$/, '').toLow
 // Путь считается от корня того checkout, где лежит файл: worktree в .claude/worktrees/ лежат внутри
 // основной папки, и от её корня changeset worktree выглядел бы как .claude/worktrees/<имя>/src/...
 // Новый файл ещё не существует, поэтому корень ищется от ближайшей существующей папки.
+// Файл вне этого репозитория (другой репозиторий или папка без git) guard не касается: null.
+function gitCommonDir(dir) {
+  try {
+    return path.resolve(dir, execFileSync('git', ['rev-parse', '--git-common-dir'],
+      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+  } catch {
+    return null;
+  }
+}
+const projectCommonDir = gitCommonDir(projectDir);
 function checkoutRoot(file) {
   let dir = path.dirname(file);
   while (!existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  const common = gitCommonDir(dir);
+  if (!common || !projectCommonDir || path.relative(common, projectCommonDir) !== '') return null;
   return gitRoot(dir);
 }
 for (const file of files) {
-  const relative = normalize(path.relative(checkoutRoot(file), file));
+  const root = checkoutRoot(file);
+  if (!root) continue;
+  const relative = normalize(path.relative(root, file));
   // У Claude правку .env запрещает ещё и deny в .claude/settings.json, у Codex такого списка нет.
   if (relative === '.env') {
     deny('в .env лежат локальные пароли, агент их не меняет. Пример значений в .env.example');

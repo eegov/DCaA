@@ -8,5 +8,6 @@ branch=${2:-$(git branch --show-current)}
 report="docs/reviews/$(echo "$branch" | tr '/' '-').md"
 git cat-file -e "$branch:$report" 2>/dev/null || exit 0
 echo "pre-rebase: у ветки $branch уже есть отчёт ревью $report, rebase переписал бы проверенные коммиты."
-echo "Чтобы подтянуть dev, влей его в ветку: git merge --no-ff dev"
+echo "dev в ветку не подтягивай (merge dev тоже попал бы в правки после проверки, и шлюз не пустит ветку в dev)."
+echo "Конфликт с dev разреши при git merge --no-ff $branch в dev: pre-commit прогонит тот же шлюз."
 exit 1
