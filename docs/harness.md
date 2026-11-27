@@ -122,13 +122,13 @@ Codex пропускает SKILL.md с BOM, поэтому скиллы не с�
 
 Главная причина остаться на OpenSpec: он лёгкий. На изменение 3-4 файла (proposal, design, tasks, дельта спеки)
 и CLI из npm. У меня сложилось впечатление, что остальные рассчитаны скорее на команды и большие продукты.
-Для одного разработчика с одним проектом более тяжёлый процесс не окупает усилий.
+Для одного разработчика с одним проектом более тяжёлый процесс, думаю, не окупил бы усилий.
 
 | | Что пишется на изменение | Как меняется существующая система | Где работает |
 |---|---|---|---|
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) (MIT) | proposal, design, tasks, дельта спеки | дельта ADDED/MODIFIED/REMOVED, archive вливает её в `openspec/specs/` | Claude Code, Codex и другие агенты |
 | [Spec Kit](https://github.com/github/spec-kit) (MIT) | constitution на проект, на фичу spec, plan, tasks и ещё research, data-model, contracts | новая `spec.md` на изменение, общего свода поведения нет | Claude Code, Codex и другие; нужны Python 3.11+ и uv |
-| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) (MIT) | шесть агентов-ролей (аналитик, PM, PO, архитектор, разработчик, UX), бриф, PRD, архитектура, эпики, стори | знание берётся из кода и `AGENTS.md`, живой спеки нет | Claude Code, Codex и другие |
+| [BMAD Method](https://github.com/bmad-code-org/BMAD-METHOD) (MIT) | шесть агентов-ролей (аналитик, PM, PO, архитектор, разработчик, UX), бриф, PRD, архитектура, эпики, тикеты | знание берётся из кода и `AGENTS.md`, живой спеки нет | Claude Code, Codex и другие |
 | [Kiro](https://kiro.dev/docs/specs/) (Amazon) | requirements (в нотации EARS), design, tasks | спека на фичу в `.kiro/specs/` | только агент Kiro (IDE, CLI, веб); платный, бесплатно 50 кредитов |
 
 Tessl и Agent OS в таблицу не попали. [Tessl](https://docs.tessl.io/) сейчас описывает себя как реестр skills
@@ -141,12 +141,14 @@ OpenSpec хранит текущее поведение целиком (`openspe
 ([concepts.md](https://github.com/Fission-AI/OpenSpec/blob/main/docs/concepts.md)). Spec Kit пишет спеку
 на изменение, а не на систему: "not a retroactive specification of every existing behavior"
 ([existing-projects.md](https://github.com/github/spec-kit/blob/main/docs/how-to/existing-projects.md)).
-Kiro не подошёл бы и по другой причине: его спеки не запустить ни в Claude Code, ни в Codex
-("Kiro CLI runs the Kiro agent in your terminal", [kiro.dev/docs/cli](https://kiro.dev/docs/cli/)).
+Kiro не подошёл бы и по другой причине: процесс спек (составить requirements, design, tasks и выполнить их)
+встроен в собственного агента Kiro в IDE, CLI и вебе ([kiro.dev/docs/specs](https://kiro.dev/docs/specs/),
+"Kiro CLI runs the Kiro agent in your terminal", [kiro.dev/docs/cli](https://kiro.dev/docs/cli/)).
+Claude Code и Codex прочтут файлы `.kiro/specs/`, но этот процесс не исполняют.
 
-**Минус, который я учитываю.** В проекте OpenSpec 1.16.0 (30 октября 2026), а 24 ноября вышел 2.2.0. В 2.0 убрали
-команды `/opsx:*` ([v2.0.0](https://github.com/Fission-AI/OpenSpec/releases/tag/v2.0.0)), и документация
-в main уже описывает 2.x. Сверять поведение надо с документацией своей версии.
+**Минус, который я учитываю.** В проекте OpenSpec 1.16.0 (30 октября 2026), а 24 ноября вышел 2.2.0. Документация в main
+уже описывает 2.x, поэтому сверять поведение надо с документацией своей версии. Убранные в 2.0 команды `/opsx:*`
+([v2.0.0](https://github.com/Fission-AI/OpenSpec/releases/tag/v2.0.0)) нас не касаются: здесь только скиллы.
 
 ## Рабочий цикл
 
