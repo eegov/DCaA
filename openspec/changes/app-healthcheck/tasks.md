@@ -25,19 +25,19 @@
 
 ## 3. Healthcheck контейнера
 
-- [ ] 3.1 `Dockerfile`, runtime-стадия до `USER 10001`: установка `curl` из apt с `--no-install-recommends`
+- [x] 3.1 `Dockerfile`, runtime-стадия до `USER 10001`: установка `curl` из apt с `--no-install-recommends`
   и очисткой `/var/lib/apt/lists`. Проверка: `docker build -t dcaa-healthcheck-app .` проходит,
   `docker run --rm --entrypoint curl dcaa-healthcheck-app --version` печатает версию
-- [ ] 3.2 `compose.yaml`, сервис `app`: `healthcheck` с `["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]`,
+- [x] 3.2 `compose.yaml`, сервис `app`: `healthcheck` с `["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]`,
   `interval: 5s`, `timeout: 3s`, `retries: 3`, `start_period: 60s`. Проверка: `docker compose --profile app config -q` проходит
-- [ ] 3.3 Сценарии «Полный контейнерный запуск» и «Готовность контейнера сервиса», ручная проверка в отдельном
+- [x] 3.3 Сценарии «Полный контейнерный запуск» и «Готовность контейнера сервиса», ручная проверка в отдельном
   проекте Compose, не трогая контейнеры `dcaa`: `$env:DB_PORT="55433"; $env:APP_PORT="8081";
   docker compose -p dcaa-healthcheck --profile app up -d --build --wait` завершается с кодом 0,
   `docker compose -p dcaa-healthcheck --profile app ps` показывает `healthy` у `app` и `db`,
   `curl.exe http://localhost:8081/api/students` отвечает 200
-- [ ] 3.4 Сценарий «Потеря БД», ручная проверка в том же проекте: `docker stop dcaa-healthcheck-db-1`
+- [x] 3.4 Сценарий «Потеря БД», ручная проверка в том же проекте: `docker stop dcaa-healthcheck-db-1`
   (не `docker compose stop db`: Compose может остановить вместе с БД и зависящий от неё `app`), через 60 с `docker compose -p dcaa-healthcheck --profile app ps` показывает `app` в состоянии `unhealthy`.
-  В конце `docker compose -p dcaa-healthcheck --profile app down -v`
+  В конце `docker compose -p dcaa-healthcheck --profile app down` (без `-v`: удаление volume запрещает хук проекта)
 
 ## 4. Документация
 
