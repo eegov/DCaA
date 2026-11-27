@@ -18,13 +18,18 @@
 - [x] 1.2 `application.yaml`: `spring.datasource.hikari.data-source-properties.logServerErrorDetail: false`
   с комментарием, зачем. Проверка: команда из 1.1 проходит, в `target/failsafe-reports` и выводе прогона
   нет `already exists`, остальные тесты `StudentApiIT` проходят (`-Dit.test=StudentApiIT`)
-- [ ] 1.3 Ручная проверка в контейнере: сервис из ветки в своём Compose-проекте на свободных портах, контейнеры
+- [x] 1.3 Ручная проверка в контейнере: сервис из ветки в своём Compose-проекте на свободных портах, контейнеры
   проекта `dcaa` не трогать.
   `$env:DB_PORT="55442"; $env:APP_PORT="8091"; docker compose -p dcaa-logs --profile app up -d --build`,
   два `POST /api/students` с номером `Q5-A` (второй даёт 409), затем
   `docker compose -p dcaa-logs logs app | Select-String "Q5-A"` ничего не находит, а
   `docker compose -p dcaa-logs logs app | Select-String "uq_students_record_book"` находит предупреждение Hibernate.
-  После проверки `docker compose -p dcaa-logs --profile app down -v`. Результат записать под задачей
+  После проверки `docker compose -p dcaa-logs --profile app down` (`-v` запрещает хук `guard.js`). Результат записать под задачей
+  Проверено на Windows 11 (образ собран из ветки, БД на 55442, сервис на 8091): первый `POST` вернул 201,
+  второй 409 с `"detail":"Номер зачётки Q5-A уже занят"`. В журнале `app` ноль строк с `Q5-A`, есть
+  `WARN ... org.hibernate.orm.jdbc.error : ERROR: duplicate key value violates unique constraint "uq_students_record_book"`
+  без `Detail`. В журнале `db` одна строка с `Q5-A` (`DETAIL` сервера, вне рамок, см. design.md, Open Questions).
+  Volume `dcaa-logs_students-data` остался после `down`
 
 ## 2. Проверка
 
