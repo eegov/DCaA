@@ -6,7 +6,7 @@
 // не доходит, хук считается упавшим, и команда проходит. Поэтому Codex получает отказ JSON-ом с кодом 0.
 // Правила здесь про необратимые действия: их нельзя доверять тексту в AGENTS.md.
 const { execFileSync } = require('node:child_process');
-const { readFileSync, existsSync } = require('node:fs');
+const { readFileSync, existsSync, realpathSync } = require('node:fs');
 const path = require('node:path');
 
 // Ручная проверка из docs/harness.md: если в PowerShell 5.1 $OutputEncoding равен UTF-8, строка приходит с BOM.
@@ -186,26 +186,38 @@ if (call.tool_name === 'Bash' || call.tool_name === 'PowerShell') {
 
 // Файлы, которые меняет вызов. Edit / Write / MultiEdit Claude передают file_path, apply_patch Codex передаёт
 // текст патча в command: пути стоят в строках *** Add/Update/Delete File: и *** Move to:, от cwd сессии.
+// Путь в стиле Git Bash (/c/Users/...) Windows прочитал бы как C:\c\Users\...
+function fromMsys(p) {
+  return process.platform === 'win32' && /^\/[a-z]\//i.test(p) ? `${p[1]}:${p.slice(2)}` : p;
+}
 const files = call.tool_name === 'apply_patch'
   ? [...(call.tool_input.command || '').matchAll(/^\s*\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)]
-    .map((m) => path.resolve(call.cwd, m[1]))
-  : [call.tool_input.file_path || ''];
+    .map((m) => path.resolve(call.cwd, fromMsys(m[1])))
+  : [fromMsys(call.tool_input.file_path || '')];
 
-// Windows не различает регистр в путях и срезает точки и пробелы в конце имени: .ENV и ".env." это тот же .env.
-const normalize = (p) => p.split(path.sep).join('/').replace(/[. ]+$/, '').toLowerCase();
+// Windows не различает регистр в путях и срезает точки и пробелы в конце каждого имени: .ENV и ".env." это тот же
+// .env, а папка "changelog." та же changelog. Node такой путь как существующий не видит, поэтому чистим здесь.
+const normalize = (p) => p.split(path.sep).join('/').replace(/[. ]+(\/|$)/g, '$1').toLowerCase();
 // Путь считается от корня того checkout, где лежит файл: worktree в .claude/worktrees/ лежат внутри
 // основной папки, и от её корня changeset worktree выглядел бы как .claude/worktrees/<имя>/src/...
 // Новый файл ещё не существует, поэтому корень ищется от ближайшей существующей папки.
 // Файл вне этого репозитория (другой репозиторий или папка без git) guard не касается: null.
 function gitCommonDir(dir) {
   try {
-    return path.resolve(dir, execFileSync('git', ['rev-parse', '--git-common-dir'],
-      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+    return realPath(path.resolve(dir, execFileSync('git', ['rev-parse', '--git-common-dir'],
+      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()));
   } catch {
     return null;
   }
 }
 const projectCommonDir = gitCommonDir(projectDir);
+// Настоящий путь файла: через junction, короткое имя 8.3 (DISTRI~1) или папку с точкой в конце имени
+// тот же файл виден под другой строкой. Несуществующий хвост пути (новый файл) дописывается как есть.
+function realPath(file) {
+  let dir = file;
+  while (!existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  return path.join(realpathSync.native(dir), path.relative(dir, file));
+}
 function checkoutRoot(file) {
   let dir = path.dirname(file);
   while (!existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
@@ -213,10 +225,10 @@ function checkoutRoot(file) {
   if (!common || !projectCommonDir || path.relative(common, projectCommonDir) !== '') return null;
   return gitRoot(dir);
 }
-for (const file of files) {
+for (const file of files.map(realPath)) {
   const root = checkoutRoot(file);
   if (!root) continue;
-  const relative = normalize(path.relative(root, file));
+  const relative = normalize(path.relative(realPath(root), file));
   // У Claude правку .env запрещает ещё и deny в .claude/settings.json, у Codex такого списка нет.
   if (relative === '.env') {
     deny('в .env лежат локальные пароли, агент их не меняет. Пример значений в .env.example');
