@@ -48,6 +48,14 @@
 - [x] 3.2 `proposal.md`: абзац о журнале PostgreSQL заменён ссылкой на design.md, убрано утверждение о проверке
   агентом преподавателя; `design.md`: решение о тесте описывает перенос, в Open Questions записан вопрос пользователю (п. 12)
 
+## 4. Исправления по ревью, схлопывание
+
+- [x] 4.1 `design.md`: удалены история переноса теста из решения о тесте и абзац Context про `@ServiceConnection`,
+  который повторял решение «Свойство задаётся в настройках пула» (п. 1, п. 2)
+- [x] 4.2 `proposal.md`: из Out of scope убрана строка о теге пересдачи, она остаётся в Workflow follow-up (п. 3)
+- [x] 4.3 Javadoc `admitWithTakenRecordBookReturns409` и `updateWithRecordBookOfAnotherStudentReturns409` сокращён
+  до ссылки на сценарий; `./mvnw verify` проходит, 103 теста (п. 4)
+
 ## Workflow follow-up
 
 - Архивировать изменение, влить `fix/log-record-book` в dev через `git merge --no-ff` по разрешению пользователя.

@@ -79,7 +79,7 @@ class StudentApiIT {
         assertThat(count()).isZero();
     }
 
-    /** Ещё сценарий «Занятый номер при приёме» (service-runtime): номер не попадает в журнал. */
+    /** Ещё сценарий «Занятый номер при приёме» из service-runtime. */
     @Test
     void admitWithTakenRecordBookReturns409(CapturedOutput output) {
         admit("Q5-A");
@@ -210,7 +210,7 @@ class StudentApiIT {
         assertThat(row(id)).containsEntry("record_book_number", "100");
     }
 
-    /** Ещё сценарий «Занятый номер при редактировании» (service-runtime): номер не попадает в журнал. */
+    /** Ещё сценарий «Занятый номер при редактировании» из service-runtime. */
     @Test
     void updateWithRecordBookOfAnotherStudentReturns409(CapturedOutput output) {
         admit("Q5-A");
