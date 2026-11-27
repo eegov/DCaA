@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,16 +51,11 @@ class OpenApiIT {
     @Autowired
     JdbcTemplate jdbc;
 
+    /** Таблицу чистим, потому что тот же контекст и ту же БД использует StudentApiIT, а тест 409 пишет номер «100». */
     @BeforeEach
     void readApiDocs() {
         jdbc.execute("TRUNCATE students RESTART IDENTITY");
         apiDocs = json(mvc.get().uri("/v3/api-docs").exchange());
-    }
-
-    /** Тест 409 пишет студента, а MigrationIT на той же БД таблицу перед собой не чистит. */
-    @AfterEach
-    void cleanTable() {
-        jdbc.execute("TRUNCATE students RESTART IDENTITY");
     }
 
     @Test
@@ -117,14 +111,11 @@ class OpenApiIT {
     /** Документ сверяется с ответом сервиса: каждое поле тела ошибки проверки полей объявлено в схеме. */
     @Test
     void problemSchemaDeclaresEveryFieldOfInvalidFieldsResponse() {
-        MvcTestResult result = mvc.post().uri("/api/students")
-                .contentType(MediaType.APPLICATION_JSON).content("{\"lastName\": \" \"}").exchange();
-        JsonNode body = json(result);
+        MvcTestResult result = admit("{\"lastName\": \" \"}");
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-        assertThat(body.propertyNames()).contains("errors");
-        assertThat(apiDocs.at("/components/schemas/ProblemDetail/properties").propertyNames())
-                .containsAll(body.propertyNames());
+        assertThat(json(result).propertyNames()).contains("errors");
+        assertEveryFieldDeclaredInProblemSchema(result);
     }
 
     @Test
@@ -132,8 +123,7 @@ class OpenApiIT {
         MvcTestResult result = mvc.get().uri("/api/students/{id}", 999).exchange();
 
         assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
-        assertThat(apiDocs.at("/components/schemas/ProblemDetail/properties").propertyNames())
-                .containsAll(json(result).propertyNames());
+        assertEveryFieldDeclaredInProblemSchema(result);
     }
 
     @Test
@@ -147,6 +137,11 @@ class OpenApiIT {
         MvcTestResult result = admit(student);
 
         assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertEveryFieldDeclaredInProblemSchema(result);
+    }
+
+    /** Каждое поле верхнего уровня реального тела ошибки объявлено в схеме ProblemDetail документа. */
+    private void assertEveryFieldDeclaredInProblemSchema(MvcTestResult result) {
         assertThat(apiDocs.at("/components/schemas/ProblemDetail/properties").propertyNames())
                 .containsAll(json(result).propertyNames());
     }

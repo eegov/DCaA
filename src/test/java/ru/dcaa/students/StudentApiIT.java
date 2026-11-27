@@ -92,7 +92,11 @@ class StudentApiIT {
     @ParameterizedTest
     @ValueSource(ints = {1, 6})
     void admitAcceptsBoundaryCourseAndLongestValues(int course) {
-        assertThat(post("/api/students", longestPersonalDataJson(course))).hasStatus(HttpStatus.CREATED);
+        MvcTestResult result = post("/api/students", longestPersonalDataJson(course));
+
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertLongestInBody(result);
+        assertThat(result).bodyJson().extractingPath("$.course").isEqualTo(course);
         assertThat(row(1)).containsAllEntriesOf(LONGEST_ROW).containsEntry("course", course);
     }
 
@@ -198,7 +202,10 @@ class StudentApiIT {
     void updateAcceptsLongestValues() {
         long id = admit("100");
 
-        assertThat(put("/api/students/" + id, longestPersonalDataJson(null))).hasStatusOk();
+        MvcTestResult result = put("/api/students/" + id, longestPersonalDataJson(null));
+
+        assertThat(result).hasStatusOk();
+        assertLongestInBody(result);
         assertThat(row(id)).containsAllEntriesOf(LONGEST_ROW);
     }
 
@@ -206,8 +213,24 @@ class StudentApiIT {
     void updateWithoutMiddleNameClearsIt() {
         long id = admit("100");
 
-        assertThat(put("/api/students/" + id, withValue(updateJson("101"), "middleName", ABSENT))).hasStatusOk();
+        MvcTestResult result = put("/api/students/" + id, withValue(updateJson("101"), "middleName", ABSENT));
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.middleName").isNull();
         assertThat(row(id)).containsEntry("middle_name", null);
+    }
+
+    @Test
+    void updateWithSeveralInvalidFieldsListsThemAll() {
+        long id = admit("100");
+        Map<String, Object> before = row(id);
+        String json = withValue(withValue(updateJson("101"), "lastName", "\"\""), "groupName", "\"\"");
+
+        MvcTestResult result = put("/api/students/" + id, json);
+
+        assertProblem(result, HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("lastName", "groupName");
+        assertThat(row(id)).isEqualTo(before);
     }
 
     @ParameterizedTest
@@ -258,8 +281,24 @@ class StudentApiIT {
         long id = admit("100");
         String json = JSON.writeValueAsString(Map.of("course", course, "groupName", LONGEST_GROUP));
 
-        assertThat(post("/api/students/" + id + "/transfer", json)).hasStatusOk();
+        MvcTestResult result = post("/api/students/" + id + "/transfer", json);
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.course").isEqualTo(course);
+        assertThat(result).bodyJson().extractingPath("$.groupName").isEqualTo(LONGEST_GROUP);
         assertThat(row(id)).containsEntry("course", course).containsEntry("group_name", LONGEST_GROUP);
+    }
+
+    @Test
+    void transferWithSeveralInvalidFieldsListsThemAll() {
+        long id = admit("100");
+        Map<String, Object> before = row(id);
+
+        MvcTestResult result = post("/api/students/" + id + "/transfer", "{\"course\": 7, \"groupName\": \"\"}");
+
+        assertProblem(result, HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("course", "groupName");
+        assertThat(row(id)).isEqualTo(before);
     }
 
     @Test
@@ -453,6 +492,7 @@ class StudentApiIT {
         MvcTestResult result = post("/api/students", withValue(admitJson("100"), "middleName", ABSENT));
 
         assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(result).bodyJson().extractingPath("$.middleName").isNull();
         assertThat(row(1)).containsEntry("middle_name", null);
     }
 
@@ -573,6 +613,15 @@ class StudentApiIT {
             body.set(field, JSON.readTree(value));
         }
         return JSON.writeValueAsString(body);
+    }
+
+    /** Ответ отдаёт те же значения предельной длины, что сохранены в БД. */
+    private static void assertLongestInBody(MvcTestResult result) {
+        assertThat(result).bodyJson().extractingPath("$.recordBookNumber").isEqualTo(LONGEST_RECORD_BOOK);
+        assertThat(result).bodyJson().extractingPath("$.lastName").isEqualTo(LONGEST_NAME);
+        assertThat(result).bodyJson().extractingPath("$.firstName").isEqualTo(LONGEST_NAME);
+        assertThat(result).bodyJson().extractingPath("$.middleName").isEqualTo(LONGEST_NAME);
+        assertThat(result).bodyJson().extractingPath("$.groupName").isEqualTo(LONGEST_GROUP);
     }
 
     /** Данные студента ровно предельной длины столбцов; course добавляется, если не null (приём). */
