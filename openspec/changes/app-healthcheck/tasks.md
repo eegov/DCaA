@@ -17,9 +17,9 @@
 
 ## 2. Эндпоинт health
 
-- [ ] 2.1 `pom.xml`: зависимость `spring-boot-starter-actuator` без версии; `application.yaml` не меняется.
+- [x] 2.1 `pom.xml`: зависимость `spring-boot-starter-actuator` без версии; `application.yaml` не меняется.
   Проверка: `./mvnw -q dependency:tree -Dincludes=org.springframework.boot:spring-boot-starter-actuator` её показывает
-- [ ] 2.2 Интеграционный тест `HealthIT` (MockMvc, `PostgresTestConfiguration`): сценарий «Сервис готов» (200,
+- [x] 2.2 Интеграционный тест `HealthIT` (MockMvc, `PostgresTestConfiguration`): сценарий «Сервис готов» (200,
   `status` равен `UP`, нет `components` и `details`) и сценарий «Только health» (`/actuator/env` и `/actuator/beans` дают 404).
   Проверка: `./mvnw verify -Dit.test=HealthIT` проходит, а `OpenApiIT` проходит без правок (actuator не попал в OpenAPI)
 
