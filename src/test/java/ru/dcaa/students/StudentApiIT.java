@@ -23,6 +23,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import tools.jackson.core.json.JsonWriteFeature;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -36,6 +37,12 @@ import tools.jackson.databind.node.ObjectNode;
 class StudentApiIT {
 
     private static final JsonMapper JSON = JsonMapper.shared();
+
+    /**
+     * Пишет тела из withValue только ASCII-символами, остальное JSON-escape последовательностями. Иначе непарный
+     * суррогат превращается в «?» ещё в тесте, когда MockMvc кодирует строку тела в UTF-8, и до сервиса не доходит.
+     */
+    private static final JsonMapper ASCII_JSON = JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
 
     /** Значение для withValue: поле убирается из тела. */
     private static final String ABSENT = null;
@@ -618,7 +625,7 @@ class StudentApiIT {
         } else {
             body.set(field, JSON.readTree(value));
         }
-        return JSON.writeValueAsString(body);
+        return ASCII_JSON.writeValueAsString(body);
     }
 
     /** Ответ отдаёт те же значения предельной длины, что сохранены в БД. */
