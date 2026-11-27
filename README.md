@@ -41,8 +41,10 @@
 
 **Всё в Docker** (сервис и БД в одной сети `students`, сервис ходит в БД по имени `db`):
 ```powershell
-docker compose --profile app up -d --build
+docker compose --profile app up -d --build --wait
 ```
+Команда возвращается, когда сервис ответил на проверку готовности `/actuator/health`;
+после этого `docker compose --profile app ps` показывает у `app` и `db` состояние `healthy`.
 
 **Сервис локально, БД в Docker:**
 ```powershell
