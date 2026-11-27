@@ -47,7 +47,7 @@
 
 ## 5. Проверка
 
-- [ ] 5.1 `openspec validate app-healthcheck --strict` проходит
+- [x] 5.1 `openspec validate app-healthcheck --strict` проходит
 - [ ] 5.2 Ревью в чистом контексте (скилл `code-review`)
 - [ ] 5.3 `./mvnw verify` проходит
 
