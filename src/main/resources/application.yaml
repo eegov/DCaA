@@ -8,6 +8,11 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:students}
     username: ${DB_USER:students}
     password: ${DB_PASSWORD:students}
+    hikari:
+      data-source-properties:
+        # Без Detail сервера в тексте SQLException: иначе Hibernate пишет в журнал значение ключа,
+        # например номер зачётки при конфликте. Не в URL: в тестах @ServiceConnection подменяет URL.
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:

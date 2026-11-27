@@ -15,7 +15,7 @@
   `.\mvnw.cmd verify "-Dit.test=StudentApiIT#takenRecordBookIsNotLogged" "-Dtest=NoSuchTest" "-Dsurefire.failIfNoSpecifiedTests=false"`.
   Ожидаемо падают оба случая на проверке журнала, а не на статусе; число падений и строку из вывода записать
   в коммит теста
-- [ ] 1.2 `application.yaml`: `spring.datasource.hikari.data-source-properties.logServerErrorDetail: false`
+- [x] 1.2 `application.yaml`: `spring.datasource.hikari.data-source-properties.logServerErrorDetail: false`
   с комментарием, зачем. Проверка: команда из 1.1 проходит, в `target/failsafe-reports` и выводе прогона
   нет `already exists`, остальные тесты `StudentApiIT` проходят (`-Dit.test=StudentApiIT`)
 - [ ] 1.3 Ручная проверка в контейнере: сервис из ветки в своём Compose-проекте на свободных портах, контейнеры
