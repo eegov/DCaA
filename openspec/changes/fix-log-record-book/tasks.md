@@ -33,8 +33,8 @@
 
 ## 2. Проверка
 
-- [ ] 2.1 `openspec validate fix-log-record-book --strict` проходит
-- [ ] 2.2 `./mvnw verify` проходит до ревью
+- [x] 2.1 `openspec validate fix-log-record-book --strict` проходит
+- [x] 2.2 `./mvnw verify` проходит до ревью
 - [ ] 2.3 Ревью в чистом контексте (скилл `code-review`): раунды, пока в последнем нет blocker и major
 - [ ] 2.4 Схлопывание и проверка правок по нему (шаги 4-6 скилла `code-review`), затем повторный `./mvnw verify`
   проходит на итоговом коде ветки
