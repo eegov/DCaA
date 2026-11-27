@@ -348,6 +348,10 @@ class StudentApiIT {
     static Stream<Arguments> invalidFieldValues() {
         String longRecordBookOrGroup = "\"" + "1".repeat(21) + "\"";
         String longName = "\"" + "Я".repeat(101) + "\"";
+        // JSON-escape, а не символы в исходнике: так в файле нет ни NUL, ни невидимых пробелов.
+        String unicodeBlanks = "\"\\u00a0\\u2003\\u3000\"";
+        String withNul = "\"A\\u0000B\"";
+        String elevenEmoji = "\"" + "\\ud83d\\ude00".repeat(11) + "\"";
         Stream.Builder<Arguments> rows = Stream.builder();
         for (BodyOperation operation : List.of(BodyOperation.ADMIT, BodyOperation.UPDATE)) {
             for (String field : List.of("recordBookNumber", "lastName", "firstName", "groupName")) {
@@ -355,7 +359,12 @@ class StudentApiIT {
                 rows.add(Arguments.of(operation, field, "null", "null"));
                 rows.add(Arguments.of(operation, field, "пустая строка", "\"\""));
                 rows.add(Arguments.of(operation, field, "пробелы", "\"   \""));
+                rows.add(Arguments.of(operation, field, "пробелы Unicode", unicodeBlanks));
             }
+            for (String field : List.of("recordBookNumber", "lastName", "firstName", "middleName", "groupName")) {
+                rows.add(Arguments.of(operation, field, "NUL", withNul));
+            }
+            rows.add(Arguments.of(operation, "groupName", "11 эмодзи", elevenEmoji));
             rows.add(Arguments.of(operation, "recordBookNumber", "21 символ", longRecordBookOrGroup));
             rows.add(Arguments.of(operation, "groupName", "21 символ", longRecordBookOrGroup));
             for (String field : List.of("lastName", "firstName", "middleName")) {
@@ -373,6 +382,9 @@ class StudentApiIT {
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "null", "null"));
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пустая строка", "\"\""));
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пробелы", "\"   \""));
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пробелы Unicode", unicodeBlanks));
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "NUL", withNul));
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "11 эмодзи", elevenEmoji));
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "21 символ", longRecordBookOrGroup));
         return rows.build();
     }
