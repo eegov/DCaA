@@ -7,12 +7,16 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -24,12 +28,13 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Сценарии спецификаций student-records и service-runtime (документация API).
+ * Сценарии спецификаций student-records и service-runtime (документация API, журнал).
  * Тесты проверяют статус и тело ответа, а тесты изменяющих операций ещё и состояние БД.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
+@ExtendWith(OutputCaptureExtension.class)
 class StudentApiIT {
 
     private static final JsonMapper JSON = JsonMapper.shared();
@@ -378,6 +383,25 @@ class StudentApiIT {
         long id = admit("100");
 
         assertProblem(mvc.patch().uri("/api/students/{id}", id).exchange(), HttpStatus.METHOD_NOT_ALLOWED);
+    }
+
+    // --- Журнал ---
+
+    /**
+     * Сценарии «Занятый номер при приёме» и «Занятый номер при редактировании» (service-runtime).
+     * Номер заметный: строка вроде 100 встречается в журнале и без конфликта.
+     */
+    @ParameterizedTest
+    @EnumSource(names = {"ADMIT", "UPDATE"})
+    void takenRecordBookIsNotLogged(BodyOperation operation, CapturedOutput output) {
+        admit("Q5-A");
+
+        MvcTestResult result = operation == BodyOperation.ADMIT
+                ? post("/api/students", admitJson("Q5-A"))
+                : put("/api/students/" + admit("200"), updateJson("Q5-A"));
+
+        assertProblem(result, HttpStatus.CONFLICT);
+        assertThat(output).doesNotContain("Q5-A");
     }
 
     // --- Документация API ---
