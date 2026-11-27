@@ -13,8 +13,8 @@
 
 ## What Changes
 
-- Сервис публикует `GET /actuator/health`: 200 и `{"status":"UP"}`, когда он принимает HTTP-запросы и получает соединение с БД.
-  Остальные эндпоинты actuator по HTTP недоступны.
+- Сервис публикует `GET /actuator/health`: 200 и `status` `UP`, когда он принимает HTTP-запросы и получает соединение с БД.
+  Остальные эндпоинты actuator (`env`, `beans` и другие) по HTTP недоступны.
 - В `compose.yaml` у `app` появляется healthcheck по этому адресу: `docker compose ps` показывает `app` в состоянии
   `healthy`, а `docker compose --profile app up -d --build --wait` возвращается только тогда, когда сервис отвечает.
 - В runtime-образ ставится `curl`: в `eclipse-temurin:25.0.5.1_2-jre` нет ни `curl`, ни `wget` (проверено запуском).

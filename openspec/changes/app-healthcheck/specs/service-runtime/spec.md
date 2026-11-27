@@ -22,12 +22,12 @@ Compose SHALL считать контейнер сервиса готовым (`
 ## ADDED Requirements
 
 ### Requirement: Проверка готовности
-Система SHALL отвечать на `GET /actuator/health` кодом 200 и телом `{"status":"UP"}`, когда она принимает HTTP-запросы
-и может получить соединение с БД. Другие служебные эндпоинты по HTTP система SHALL NOT публиковать.
+Система SHALL отвечать на `GET /actuator/health` кодом 200 и полем `status`, равным `UP`, когда она принимает
+HTTP-запросы и может получить соединение с БД. Из эндпоинтов actuator по HTTP система SHALL публиковать только `health`.
 
 #### Scenario: Сервис готов
 - **WHEN** сервис запущен и подключён к БД, клиент выполняет `GET /actuator/health`
-- **THEN** ответ 200, тело `{"status":"UP"}` без сведений о компонентах
+- **THEN** ответ 200, поле `status` равно `UP`, полей `components` и `details` в теле нет
 
 #### Scenario: Только health
 - **WHEN** клиент выполняет `GET /actuator/env` или `GET /actuator/beans`

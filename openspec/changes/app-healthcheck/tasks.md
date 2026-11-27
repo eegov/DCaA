@@ -14,7 +14,7 @@
 - [ ] 2.1 `pom.xml`: зависимость `spring-boot-starter-actuator` без версии; `application.yaml` не меняется.
   Проверка: `./mvnw -q dependency:tree -Dincludes=org.springframework.boot:spring-boot-starter-actuator` её показывает
 - [ ] 2.2 Интеграционный тест `HealthIT` (MockMvc, `PostgresTestConfiguration`): сценарий «Сервис готов» (200,
-  тело ровно `{"status":"UP"}`) и сценарий «Только health» (`/actuator/env` и `/actuator/beans` дают 404).
+  `status` равен `UP`, нет `components` и `details`) и сценарий «Только health» (`/actuator/env` и `/actuator/beans` дают 404).
   Проверка: `./mvnw verify -Dit.test=HealthIT` проходит, а `OpenApiIT` проходит без правок (actuator не попал в OpenAPI)
 
 ## 3. Healthcheck контейнера
@@ -29,8 +29,8 @@
   docker compose -p dcaa-healthcheck --profile app up -d --build --wait` завершается с кодом 0,
   `docker compose -p dcaa-healthcheck --profile app ps` показывает `healthy` у `app` и `db`,
   `curl.exe http://localhost:8081/api/students` отвечает 200
-- [ ] 3.4 Сценарий «Потеря БД», ручная проверка в том же проекте: `docker compose -p dcaa-healthcheck stop db`,
-  через 60 с `docker compose -p dcaa-healthcheck --profile app ps` показывает `app` в состоянии `unhealthy`.
+- [ ] 3.4 Сценарий «Потеря БД», ручная проверка в том же проекте: `docker stop dcaa-healthcheck-db-1`
+  (не `docker compose stop db`: Compose может остановить вместе с БД и зависящий от неё `app`), через 60 с `docker compose -p dcaa-healthcheck --profile app ps` показывает `app` в состоянии `unhealthy`.
   В конце `docker compose -p dcaa-healthcheck --profile app down -v`
 
 ## 4. Документация
