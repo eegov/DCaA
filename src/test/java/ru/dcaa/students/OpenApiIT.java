@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.JsonNode;
@@ -47,9 +49,19 @@ class OpenApiIT {
 
     JsonNode apiDocs;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
     @BeforeEach
     void readApiDocs() {
+        jdbc.execute("TRUNCATE students RESTART IDENTITY");
         apiDocs = json(mvc.get().uri("/v3/api-docs").exchange());
+    }
+
+    /** Тест 409 пишет студента, а MigrationIT на той же БД таблицу перед собой не чистит. */
+    @AfterEach
+    void cleanTable() {
+        jdbc.execute("TRUNCATE students RESTART IDENTITY");
     }
 
     @Test
@@ -113,6 +125,34 @@ class OpenApiIT {
         assertThat(body.propertyNames()).contains("errors");
         assertThat(apiDocs.at("/components/schemas/ProblemDetail/properties").propertyNames())
                 .containsAll(body.propertyNames());
+    }
+
+    @Test
+    void problemSchemaDeclaresEveryFieldOfNotFoundResponse() {
+        MvcTestResult result = mvc.get().uri("/api/students/{id}", 999).exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+        assertThat(apiDocs.at("/components/schemas/ProblemDetail/properties").propertyNames())
+                .containsAll(json(result).propertyNames());
+    }
+
+    @Test
+    void problemSchemaDeclaresEveryFieldOfConflictResponse() {
+        String student = """
+                {"recordBookNumber": "100", "lastName": "Иванов", "firstName": "Иван",
+                 "groupName": "ПИбд-41", "course": 4}
+                """;
+        assertThat(admit(student)).hasStatus(HttpStatus.CREATED);
+
+        MvcTestResult result = admit(student);
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat(apiDocs.at("/components/schemas/ProblemDetail/properties").propertyNames())
+                .containsAll(json(result).propertyNames());
+    }
+
+    private MvcTestResult admit(String json) {
+        return mvc.post().uri("/api/students").contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 
     private static JsonNode json(MvcTestResult result) {

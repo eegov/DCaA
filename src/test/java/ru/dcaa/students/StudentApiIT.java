@@ -2,13 +2,16 @@ package ru.dcaa.students;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +36,17 @@ import tools.jackson.databind.node.ObjectNode;
 class StudentApiIT {
 
     private static final JsonMapper JSON = JsonMapper.shared();
+
+    /** Значение для withValue: поле убирается из тела. */
+    private static final String ABSENT = null;
+
+    /** Значения ровно предельной длины столбцов из 001-create-students.sql. */
+    private static final String LONGEST_RECORD_BOOK = "1".repeat(20);
+    private static final String LONGEST_NAME = "Я".repeat(100);
+    private static final String LONGEST_GROUP = "Г".repeat(20);
+    private static final Map<String, Object> LONGEST_ROW = Map.of(
+            "record_book_number", LONGEST_RECORD_BOOK, "last_name", LONGEST_NAME, "first_name", LONGEST_NAME,
+            "middle_name", LONGEST_NAME, "group_name", LONGEST_GROUP);
 
     enum BodyOperation { ADMIT, UPDATE, TRANSFER }
 
@@ -73,6 +87,13 @@ class StudentApiIT {
         assertProblem(result, HttpStatus.BAD_REQUEST);
         assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("lastName", "course");
         assertThat(count()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 6})
+    void admitAcceptsBoundaryCourseAndLongestValues(int course) {
+        assertThat(post("/api/students", longestPersonalDataJson(course))).hasStatus(HttpStatus.CREATED);
+        assertThat(row(1)).containsAllEntriesOf(LONGEST_ROW).containsEntry("course", course);
     }
 
     @Test
@@ -174,15 +195,19 @@ class StudentApiIT {
     }
 
     @Test
-    void updateWithInvalidFieldsReturns400AndKeepsRecord() {
+    void updateAcceptsLongestValues() {
         long id = admit("100");
-        String json = updateJson("101").replace("\"Петров\"", "\" \"");
 
-        MvcTestResult result = put("/api/students/" + id, json);
+        assertThat(put("/api/students/" + id, longestPersonalDataJson(null))).hasStatusOk();
+        assertThat(row(id)).containsAllEntriesOf(LONGEST_ROW);
+    }
 
-        assertProblem(result, HttpStatus.BAD_REQUEST);
-        assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("lastName");
-        assertThat(row(id)).containsEntry("record_book_number", "100").containsEntry("last_name", "Иванов");
+    @Test
+    void updateWithoutMiddleNameClearsIt() {
+        long id = admit("100");
+
+        assertThat(put("/api/students/" + id, withValue(updateJson("101"), "middleName", ABSENT))).hasStatusOk();
+        assertThat(row(id)).containsEntry("middle_name", null);
     }
 
     @ParameterizedTest
@@ -227,15 +252,14 @@ class StudentApiIT {
         assertThat(row(id)).containsEntry("course", 3).containsEntry("group_name", "ПИбд-31");
     }
 
-    @Test
-    void transferWithInvalidFieldsReturns400AndKeepsRecord() {
+    @ParameterizedTest
+    @ValueSource(ints = {1, 6})
+    void transferAcceptsBoundaryCourseAndLongestGroup(int course) {
         long id = admit("100");
+        String json = JSON.writeValueAsString(Map.of("course", course, "groupName", LONGEST_GROUP));
 
-        MvcTestResult result = transfer(id, 7);
-
-        assertProblem(result, HttpStatus.BAD_REQUEST);
-        assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("course");
-        assertThat(row(id)).containsEntry("course", 4).containsEntry("group_name", "ПИбд-41");
+        assertThat(post("/api/students/" + id + "/transfer", json)).hasStatusOk();
+        assertThat(row(id)).containsEntry("course", course).containsEntry("group_name", LONGEST_GROUP);
     }
 
     @Test
@@ -311,11 +335,74 @@ class StudentApiIT {
         assertThat(count()).isZero();
     }
 
-    @Test
-    void unknownFieldReturns400() {
-        String json = admitJson("100").replace("}", ", \"extra\": 1}");
+    @ParameterizedTest
+    @EnumSource(BodyOperation.class)
+    void unknownFieldReturns400AndChangesNothing(BodyOperation operation) {
+        assertBodyRejected(operation, json -> withValue(json, "extra", "1"));
+    }
 
-        assertProblem(post("/api/students", json), HttpStatus.BAD_REQUEST);
+    /**
+     * Сценарии «Некорректные поля» приёма, редактирования и перевода: каждое поле получает каждый класс
+     * некорректного значения на каждой операции, где это поле есть. Ответ перечисляет ровно это поле.
+     */
+    static Stream<Arguments> invalidFieldValues() {
+        String longRecordBookOrGroup = "\"" + "1".repeat(21) + "\"";
+        String longName = "\"" + "Я".repeat(101) + "\"";
+        Stream.Builder<Arguments> rows = Stream.builder();
+        for (BodyOperation operation : List.of(BodyOperation.ADMIT, BodyOperation.UPDATE)) {
+            for (String field : List.of("recordBookNumber", "lastName", "firstName", "groupName")) {
+                rows.add(Arguments.of(operation, field, "нет поля", ABSENT));
+                rows.add(Arguments.of(operation, field, "null", "null"));
+                rows.add(Arguments.of(operation, field, "пустая строка", "\"\""));
+                rows.add(Arguments.of(operation, field, "пробелы", "\"   \""));
+            }
+            rows.add(Arguments.of(operation, "recordBookNumber", "21 символ", longRecordBookOrGroup));
+            rows.add(Arguments.of(operation, "groupName", "21 символ", longRecordBookOrGroup));
+            for (String field : List.of("lastName", "firstName", "middleName")) {
+                rows.add(Arguments.of(operation, field, "101 символ", longName));
+            }
+        }
+        for (BodyOperation operation : List.of(BodyOperation.ADMIT, BodyOperation.TRANSFER)) {
+            rows.add(Arguments.of(operation, "course", "нет поля", ABSENT));
+            rows.add(Arguments.of(operation, "course", "null", "null"));
+            for (String course : List.of("0", "-1", "7")) {
+                rows.add(Arguments.of(operation, "course", course, course));
+            }
+        }
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "нет поля", ABSENT));
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "null", "null"));
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пустая строка", "\"\""));
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пробелы", "\"   \""));
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "21 символ", longRecordBookOrGroup));
+        return rows.build();
+    }
+
+    @ParameterizedTest(name = "{0}: {1} = {2}")
+    @MethodSource("invalidFieldValues")
+    void invalidFieldReturns400ListsItAndChangesNothing(BodyOperation operation, String field, String label,
+                                                        String value) {
+        MvcTestResult result = assertBodyRejected(operation, json -> withValue(json, field, value));
+
+        assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys(field);
+    }
+
+    @Test
+    void emptyAdmitBodyListsEveryRequiredField() {
+        MvcTestResult result = post("/api/students", "{}");
+
+        assertProblem(result, HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.errors").asMap()
+                .containsOnlyKeys("recordBookNumber", "lastName", "firstName", "groupName", "course");
+        assertThat(count()).isZero();
+    }
+
+    @Test
+    void admitWithOnlyCourseListsMissingPersonalData() {
+        MvcTestResult result = post("/api/students", "{\"course\": 4}");
+
+        assertProblem(result, HttpStatus.BAD_REQUEST);
+        assertThat(result).bodyJson().extractingPath("$.errors").asMap()
+                .containsOnlyKeys("recordBookNumber", "lastName", "firstName", "groupName");
         assertThat(count()).isZero();
     }
 
@@ -325,7 +412,7 @@ class StudentApiIT {
      */
     static Stream<Arguments> valuesOfAnotherType() {
         List<String> notStrings = List.of("123", "1.5", "true", "[]", "{}");
-        List<String> notIntegers = List.of("\"3\"", "2.9", "true");
+        List<String> notIntegers = List.of("\"3\"", "2.9", "true", "[]", "{}");
         Stream.Builder<Arguments> rows = Stream.builder();
         for (String field : List.of("recordBookNumber", "lastName", "firstName", "middleName", "groupName")) {
             for (String value : notStrings) {
@@ -346,20 +433,15 @@ class StudentApiIT {
     @ParameterizedTest(name = "{0}: {1} = {2}")
     @MethodSource("valuesOfAnotherType")
     void valueOfAnotherTypeReturns400AndChangesNothing(BodyOperation operation, String field, String value) {
-        if (operation == BodyOperation.ADMIT) {
-            assertProblem(post("/api/students", withField(admitJson("100"), field, value)), HttpStatus.BAD_REQUEST);
-            assertThat(count()).isZero();
-            return;
-        }
-        long id = admit("100");
-        Map<String, Object> before = row(id);
+        assertBodyRejected(operation, json -> withValue(json, field, value));
+    }
 
-        MvcTestResult result = operation == BodyOperation.UPDATE
-                ? put("/api/students/" + id, withField(updateJson("101"), field, value))
-                : post("/api/students/" + id + "/transfer", withField(transferJson(3), field, value));
+    @Test
+    void admitWithoutMiddleNameIsAccepted() {
+        MvcTestResult result = post("/api/students", withValue(admitJson("100"), "middleName", ABSENT));
 
-        assertProblem(result, HttpStatus.BAD_REQUEST);
-        assertThat(row(id)).isEqualTo(before);
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        assertThat(row(1)).containsEntry("middle_name", null);
     }
 
     @Test
@@ -447,10 +529,48 @@ class StudentApiIT {
                 """.formatted(recordBookNumber);
     }
 
-    /** Тело, в котором поле field заменено JSON-значением value. */
-    private static String withField(String json, String field, String value) {
+    /**
+     * Отправляет корректное тело операции, испорченное change, и проверяет 400 и то, что строка в БД
+     * не создана (приём) или осталась прежней (редактирование и перевод студента на курсе 4).
+     */
+    private MvcTestResult assertBodyRejected(BodyOperation operation, UnaryOperator<String> change) {
+        if (operation == BodyOperation.ADMIT) {
+            MvcTestResult result = post("/api/students", change.apply(admitJson("100")));
+            assertProblem(result, HttpStatus.BAD_REQUEST);
+            assertThat(count()).isZero();
+            return result;
+        }
+        long id = admit("100");
+        Map<String, Object> before = row(id);
+
+        MvcTestResult result = operation == BodyOperation.UPDATE
+                ? put("/api/students/" + id, change.apply(updateJson("101")))
+                : post("/api/students/" + id + "/transfer", change.apply(transferJson(3)));
+
+        assertProblem(result, HttpStatus.BAD_REQUEST);
+        assertThat(row(id)).isEqualTo(before);
+        return result;
+    }
+
+    /** Тело, в котором поле field заменено JSON-значением value, а при value == ABSENT удалено. */
+    private static String withValue(String json, String field, String value) {
         ObjectNode body = (ObjectNode) JSON.readTree(json);
-        body.set(field, JSON.readTree(value));
+        if (value == ABSENT) {
+            body.remove(field);
+        } else {
+            body.set(field, JSON.readTree(value));
+        }
+        return JSON.writeValueAsString(body);
+    }
+
+    /** Данные студента ровно предельной длины столбцов; course добавляется, если не null (приём). */
+    private static String longestPersonalDataJson(Integer course) {
+        Map<String, Object> body = new LinkedHashMap<>(Map.of(
+                "recordBookNumber", LONGEST_RECORD_BOOK, "lastName", LONGEST_NAME, "firstName", LONGEST_NAME,
+                "middleName", LONGEST_NAME, "groupName", LONGEST_GROUP));
+        if (course != null) {
+            body.put("course", course);
+        }
         return JSON.writeValueAsString(body);
     }
 
