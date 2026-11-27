@@ -36,13 +36,11 @@ import tools.jackson.databind.node.ObjectNode;
 @Import(PostgresTestConfiguration.class)
 class StudentApiIT {
 
-    private static final JsonMapper JSON = JsonMapper.shared();
-
     /**
-     * Пишет тела из withValue только ASCII-символами, остальное JSON-escape последовательностями. Иначе непарный
-     * суррогат превращается в «?» ещё в тесте, когда MockMvc кодирует строку тела в UTF-8, и до сервиса не доходит.
+     * Пишет тела только ASCII-символами, остальное JSON-escape последовательностями. Иначе непарный суррогат
+     * превращается в «?» ещё в тесте, когда MockMvc кодирует строку тела в UTF-8, и до сервиса не доходит.
      */
-    private static final JsonMapper ASCII_JSON = JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
+    private static final JsonMapper JSON = JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
 
     /** Значение для withValue: поле убирается из тела. */
     private static final String ABSENT = null;
@@ -51,6 +49,8 @@ class StudentApiIT {
     private static final String LONGEST_RECORD_BOOK = "1".repeat(20);
     private static final String LONGEST_NAME = "Я".repeat(100);
     private static final String LONGEST_GROUP = "Г".repeat(20);
+    private static final Map<String, Integer> MAX_LENGTH = Map.of(
+            "recordBookNumber", 20, "lastName", 100, "firstName", 100, "middleName", 100, "groupName", 20);
     private static final Map<String, Object> LONGEST_ROW = Map.of(
             "record_book_number", LONGEST_RECORD_BOOK, "last_name", LONGEST_NAME, "first_name", LONGEST_NAME,
             "middle_name", LONGEST_NAME, "group_name", LONGEST_GROUP);
@@ -80,20 +80,6 @@ class StudentApiIT {
         assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("ACTIVE");
         assertThat(row(1)).containsEntry("last_name", "Иванов").containsEntry("course", 4)
                 .containsEntry("status", "ACTIVE");
-    }
-
-    @Test
-    void admitWithInvalidFieldsReturns400AndListsFields() {
-        String json = """
-                {"recordBookNumber": "100", "lastName": " ", "firstName": "Иван",
-                 "groupName": "ПИбд-41", "course": 7}
-                """;
-
-        MvcTestResult result = post("/api/students", json);
-
-        assertProblem(result, HttpStatus.BAD_REQUEST);
-        assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("lastName", "course");
-        assertThat(count()).isZero();
     }
 
     @ParameterizedTest
@@ -227,19 +213,6 @@ class StudentApiIT {
         assertThat(row(id)).containsEntry("middle_name", null);
     }
 
-    @Test
-    void updateWithSeveralInvalidFieldsListsThemAll() {
-        long id = admit("100");
-        Map<String, Object> before = row(id);
-        String json = withValue(withValue(updateJson("101"), "lastName", "\"\""), "groupName", "\"\"");
-
-        MvcTestResult result = put("/api/students/" + id, json);
-
-        assertProblem(result, HttpStatus.BAD_REQUEST);
-        assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("lastName", "groupName");
-        assertThat(row(id)).isEqualTo(before);
-    }
-
     @ParameterizedTest
     @ValueSource(strings = {"\"course\": 1", "\"status\": \"ACTIVE\""})
     void updateWithCourseOrStatusReturns400AndKeepsRecord(String extraField) {
@@ -294,18 +267,6 @@ class StudentApiIT {
         assertThat(result).bodyJson().extractingPath("$.course").isEqualTo(course);
         assertThat(result).bodyJson().extractingPath("$.groupName").isEqualTo(LONGEST_GROUP);
         assertThat(row(id)).containsEntry("course", course).containsEntry("group_name", LONGEST_GROUP);
-    }
-
-    @Test
-    void transferWithSeveralInvalidFieldsListsThemAll() {
-        long id = admit("100");
-        Map<String, Object> before = row(id);
-
-        MvcTestResult result = post("/api/students/" + id + "/transfer", "{\"course\": 7, \"groupName\": \"\"}");
-
-        assertProblem(result, HttpStatus.BAD_REQUEST);
-        assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys("course", "groupName");
-        assertThat(row(id)).isEqualTo(before);
     }
 
     @Test
@@ -392,17 +353,20 @@ class StudentApiIT {
      * некорректного значения на каждой операции, где это поле есть. Ответ перечисляет ровно это поле.
      */
     static Stream<Arguments> invalidFieldValues() {
-        String longRecordBookOrGroup = "\"" + "1".repeat(21) + "\"";
-        String longName = "\"" + "Я".repeat(101) + "\"";
         // JSON-escape, а не символы в исходнике: так в файле нет ни NUL, ни невидимых пробелов.
         String unicodeBlanks = "\"\\u00a0\\u2003\\u3000\"";
-        String withNul = "\"A\\u0000B\"";
         String separators = "\"\\u001c\\u001f\"";
+        String withNul = "\"A\\u0000B\"";
         String loneSurrogate = "\"A\\ud800B\"";
         String elevenEmoji = "\"" + "\\ud83d\\ude00".repeat(11) + "\"";
         Stream.Builder<Arguments> rows = Stream.builder();
-        for (BodyOperation operation : List.of(BodyOperation.ADMIT, BodyOperation.UPDATE)) {
-            for (String field : List.of("recordBookNumber", "lastName", "firstName", "groupName")) {
+        for (BodyOperation operation : BodyOperation.values()) {
+            boolean transfer = operation == BodyOperation.TRANSFER;
+            List<String> required = transfer ? List.of("groupName")
+                    : List.of("recordBookNumber", "lastName", "firstName", "groupName");
+            List<String> text = transfer ? required
+                    : List.of("recordBookNumber", "lastName", "firstName", "middleName", "groupName");
+            for (String field : required) {
                 rows.add(Arguments.of(operation, field, "нет поля", ABSENT));
                 rows.add(Arguments.of(operation, field, "null", "null"));
                 rows.add(Arguments.of(operation, field, "пустая строка", "\"\""));
@@ -410,34 +374,21 @@ class StudentApiIT {
                 rows.add(Arguments.of(operation, field, "пробелы Unicode", unicodeBlanks));
                 rows.add(Arguments.of(operation, field, "разделители", separators));
             }
-            for (String field : List.of("recordBookNumber", "lastName", "firstName", "middleName", "groupName")) {
+            for (String field : text) {
+                int limit = MAX_LENGTH.get(field);
                 rows.add(Arguments.of(operation, field, "NUL", withNul));
                 rows.add(Arguments.of(operation, field, "непарный суррогат", loneSurrogate));
+                rows.add(Arguments.of(operation, field, (limit + 1) + " символ", "\"" + "Я".repeat(limit + 1) + "\""));
             }
             rows.add(Arguments.of(operation, "groupName", "11 эмодзи", elevenEmoji));
-            rows.add(Arguments.of(operation, "recordBookNumber", "21 символ", longRecordBookOrGroup));
-            rows.add(Arguments.of(operation, "groupName", "21 символ", longRecordBookOrGroup));
-            for (String field : List.of("lastName", "firstName", "middleName")) {
-                rows.add(Arguments.of(operation, field, "101 символ", longName));
+            if (operation != BodyOperation.UPDATE) {
+                rows.add(Arguments.of(operation, "course", "нет поля", ABSENT));
+                rows.add(Arguments.of(operation, "course", "null", "null"));
+                for (String course : List.of("0", "-1", "7")) {
+                    rows.add(Arguments.of(operation, "course", course, course));
+                }
             }
         }
-        for (BodyOperation operation : List.of(BodyOperation.ADMIT, BodyOperation.TRANSFER)) {
-            rows.add(Arguments.of(operation, "course", "нет поля", ABSENT));
-            rows.add(Arguments.of(operation, "course", "null", "null"));
-            for (String course : List.of("0", "-1", "7")) {
-                rows.add(Arguments.of(operation, "course", course, course));
-            }
-        }
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "нет поля", ABSENT));
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "null", "null"));
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пустая строка", "\"\""));
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пробелы", "\"   \""));
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пробелы Unicode", unicodeBlanks));
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "разделители", separators));
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "NUL", withNul));
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "непарный суррогат", loneSurrogate));
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "11 эмодзи", elevenEmoji));
-        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "21 символ", longRecordBookOrGroup));
         return rows.build();
     }
 
@@ -448,6 +399,28 @@ class StudentApiIT {
         MvcTestResult result = assertBodyRejected(operation, json -> withValue(json, field, value));
 
         assertThat(result).bodyJson().extractingPath("$.errors").asMap().containsOnlyKeys(field);
+    }
+
+    /** Несколько некорректных полей в одном теле: ответ перечисляет их все, по одному на поле. */
+    static Stream<Arguments> severalInvalidFields() {
+        return Stream.of(
+                Arguments.of(BodyOperation.ADMIT, Map.of("lastName", "\" \"", "course", "7")),
+                Arguments.of(BodyOperation.UPDATE, Map.of("lastName", "\"\"", "groupName", "\"\"")),
+                Arguments.of(BodyOperation.TRANSFER, Map.of("course", "7", "groupName", "\"\"")));
+    }
+
+    @ParameterizedTest(name = "{0}: {1}")
+    @MethodSource("severalInvalidFields")
+    void severalInvalidFieldsAreAllListed(BodyOperation operation, Map<String, String> values) {
+        MvcTestResult result = assertBodyRejected(operation, json -> {
+            for (Map.Entry<String, String> value : values.entrySet()) {
+                json = withValue(json, value.getKey(), value.getValue());
+            }
+            return json;
+        });
+
+        assertThat(result).bodyJson().extractingPath("$.errors").asMap()
+                .containsOnlyKeys(values.keySet().toArray(String[]::new));
     }
 
     @Test
@@ -625,7 +598,7 @@ class StudentApiIT {
         } else {
             body.set(field, JSON.readTree(value));
         }
-        return ASCII_JSON.writeValueAsString(body);
+        return JSON.writeValueAsString(body);
     }
 
     /** Ответ отдаёт те же значения предельной длины, что сохранены в БД. */

@@ -51,10 +51,8 @@ class OpenApiIT {
     @Autowired
     JdbcTemplate jdbc;
 
-    /** Таблицу чистим, потому что тот же контекст и ту же БД использует StudentApiIT, а тест 409 пишет номер «100». */
     @BeforeEach
     void readApiDocs() {
-        jdbc.execute("TRUNCATE students RESTART IDENTITY");
         apiDocs = json(mvc.get().uri("/v3/api-docs").exchange());
     }
 
@@ -128,6 +126,8 @@ class OpenApiIT {
 
     @Test
     void problemSchemaDeclaresEveryFieldOfConflictResponse() {
+        // Тот же контекст и ту же БД использует StudentApiIT: после него номер «100» может быть уже занят.
+        jdbc.execute("TRUNCATE students RESTART IDENTITY");
         String student = """
                 {"recordBookNumber": "100", "lastName": "Иванов", "firstName": "Иван",
                  "groupName": "ПИбд-41", "course": 4}
