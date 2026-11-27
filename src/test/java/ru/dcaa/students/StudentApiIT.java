@@ -390,6 +390,8 @@ class StudentApiIT {
         // JSON-escape, а не символы в исходнике: так в файле нет ни NUL, ни невидимых пробелов.
         String unicodeBlanks = "\"\\u00a0\\u2003\\u3000\"";
         String withNul = "\"A\\u0000B\"";
+        String separators = "\"\\u001c\\u001f\"";
+        String loneSurrogate = "\"A\\ud800B\"";
         String elevenEmoji = "\"" + "\\ud83d\\ude00".repeat(11) + "\"";
         Stream.Builder<Arguments> rows = Stream.builder();
         for (BodyOperation operation : List.of(BodyOperation.ADMIT, BodyOperation.UPDATE)) {
@@ -399,9 +401,11 @@ class StudentApiIT {
                 rows.add(Arguments.of(operation, field, "пустая строка", "\"\""));
                 rows.add(Arguments.of(operation, field, "пробелы", "\"   \""));
                 rows.add(Arguments.of(operation, field, "пробелы Unicode", unicodeBlanks));
+                rows.add(Arguments.of(operation, field, "разделители", separators));
             }
             for (String field : List.of("recordBookNumber", "lastName", "firstName", "middleName", "groupName")) {
                 rows.add(Arguments.of(operation, field, "NUL", withNul));
+                rows.add(Arguments.of(operation, field, "непарный суррогат", loneSurrogate));
             }
             rows.add(Arguments.of(operation, "groupName", "11 эмодзи", elevenEmoji));
             rows.add(Arguments.of(operation, "recordBookNumber", "21 символ", longRecordBookOrGroup));
@@ -422,7 +426,9 @@ class StudentApiIT {
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пустая строка", "\"\""));
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пробелы", "\"   \""));
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "пробелы Unicode", unicodeBlanks));
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "разделители", separators));
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "NUL", withNul));
+        rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "непарный суррогат", loneSurrogate));
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "11 эмодзи", elevenEmoji));
         rows.add(Arguments.of(BodyOperation.TRANSFER, "groupName", "21 символ", longRecordBookOrGroup));
         return rows.build();
