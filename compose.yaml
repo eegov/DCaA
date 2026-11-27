@@ -37,7 +37,7 @@ services:
       db:
         condition: service_healthy   # сервис стартует, когда PostgreSQL принимает соединения
     healthcheck:
-      # healthy, когда сервис отвечает по HTTP и получает соединение с БД; -f даёт ошибку на 503 (DOWN)
+      # healthy, когда /actuator/health отвечает 200; без БД health ждёт соединения дольше timeout, и проба падает
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
       interval: 5s
       timeout: 3s

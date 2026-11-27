@@ -55,3 +55,8 @@
 
 - Архивировать изменение и влить `feature/app-healthcheck` в dev через `git merge --no-ff`.
 - Тег только по просьбе пользователя.
+
+## 6. Исправления по ревью, раунд 1
+
+- [x] 6.1 Объяснение пробы: в `compose.yaml` и design сказано, что без БД проба падает по `timeout: 3s`, а не на 503; время до `unhealthy` в design по замеру (п. 10, 12)
+- [x] 6.2 Подпути `/actuator/health/liveness` и `/readiness` из умолчаний Spring Boot описаны в design и в Out of scope proposal (п. 3, 12)

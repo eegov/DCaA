@@ -40,8 +40,9 @@
 - digest вместо тега и автоматическое обновление тегов (Renovate, Dependabot): пользователь выбрал точный тег.
 - Healthcheck для режима «сервис локально, БД в Docker»: там сервис запускает Maven на хосте, Compose его не видит.
 - `depends_on` на `app`: сервиса, который ждал бы `app`, в лабе 1 нет; шлюз и другие сервисы появятся в следующих лабах.
-- Детали health (`show-details`), отдельный порт management, readiness и liveness probes для Kubernetes,
-  метрики и другие эндпоинты actuator: лаба 1 их не требует.
+- Детали health (`show-details`), отдельный порт management, настройка readiness и liveness probes для Kubernetes,
+  метрики и другие эндпоинты actuator: лаба 1 их не требует. Подпути `/actuator/health/liveness` и `/readiness`
+  Spring Boot публикует сам по умолчанию, изменение их не настраивает и не выключает (design.md).
 - Healthcheck `db` и его параметры: он уже есть и работает.
 - Фиксация версии пакета `curl` в образе: см. design.md, Risks.
 
