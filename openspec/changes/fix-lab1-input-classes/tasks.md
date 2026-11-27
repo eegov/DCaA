@@ -99,9 +99,9 @@
 
 ## 6. Ревью и проверка
 
-- [ ] 6.1 Ревью в чистом контексте (скилл `code-review`): раунды до 0 blocker и major, схлопывание, проверка правок,
+- [x] 6.1 Ревью в чистом контексте (скилл `code-review`): раунды до 0 blocker и major, схлопывание, проверка правок,
   отчёт `docs/reviews/fix-lab1-input-classes.md`
-- [ ] 6.2 `.\mvnw.cmd verify` и `openspec validate --all --strict` проходят на ветке
+- [x] 6.2 `.\mvnw.cmd verify` и `openspec validate --all --strict` проходят на ветке
 
 ## Workflow follow-up
 
