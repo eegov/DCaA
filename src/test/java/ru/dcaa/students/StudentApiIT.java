@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -80,14 +79,16 @@ class StudentApiIT {
         assertThat(count()).isZero();
     }
 
+    /** Ещё сценарий «Занятый номер при приёме» (service-runtime): номер не попадает в журнал. */
     @Test
-    void admitWithTakenRecordBookReturns409() {
-        admit("100");
+    void admitWithTakenRecordBookReturns409(CapturedOutput output) {
+        admit("Q5-A");
 
-        MvcTestResult result = post("/api/students", admitJson("100"));
+        MvcTestResult result = post("/api/students", admitJson("Q5-A"));
 
         assertProblem(result, HttpStatus.CONFLICT);
         assertThat(count()).isEqualTo(1);
+        assertThat(output).doesNotContain("Q5-A");
     }
 
     // --- Просмотр ---
@@ -209,13 +210,15 @@ class StudentApiIT {
         assertThat(row(id)).containsEntry("record_book_number", "100");
     }
 
+    /** Ещё сценарий «Занятый номер при редактировании» (service-runtime): номер не попадает в журнал. */
     @Test
-    void updateWithRecordBookOfAnotherStudentReturns409() {
-        admit("100");
+    void updateWithRecordBookOfAnotherStudentReturns409(CapturedOutput output) {
+        admit("Q5-A");
         long id = admit("200");
 
-        assertProblem(put("/api/students/" + id, updateJson("100")), HttpStatus.CONFLICT);
+        assertProblem(put("/api/students/" + id, updateJson("Q5-A")), HttpStatus.CONFLICT);
         assertThat(row(id)).containsEntry("record_book_number", "200");
+        assertThat(output).doesNotContain("Q5-A");
     }
 
     // --- Перевод на курс ---
@@ -383,25 +386,6 @@ class StudentApiIT {
         long id = admit("100");
 
         assertProblem(mvc.patch().uri("/api/students/{id}", id).exchange(), HttpStatus.METHOD_NOT_ALLOWED);
-    }
-
-    // --- Журнал ---
-
-    /**
-     * Сценарии «Занятый номер при приёме» и «Занятый номер при редактировании» (service-runtime).
-     * Номер заметный: строка вроде 100 встречается в журнале и без конфликта.
-     */
-    @ParameterizedTest
-    @EnumSource(names = {"ADMIT", "UPDATE"})
-    void takenRecordBookIsNotLogged(BodyOperation operation, CapturedOutput output) {
-        admit("Q5-A");
-
-        MvcTestResult result = operation == BodyOperation.ADMIT
-                ? post("/api/students", admitJson("Q5-A"))
-                : put("/api/students/" + admit("200"), updateJson("Q5-A"));
-
-        assertProblem(result, HttpStatus.CONFLICT);
-        assertThat(output).doesNotContain("Q5-A");
     }
 
     // --- Документация API ---

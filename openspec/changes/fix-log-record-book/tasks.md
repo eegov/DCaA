@@ -39,6 +39,15 @@
 - [ ] 2.4 Схлопывание и проверка правок по нему (шаги 4-6 скилла `code-review`), затем повторный `./mvnw verify`
   проходит на итоговом коде ветки
 
+## 3. Исправления по ревью, раунд 1 (`docs/reviews/fix-log-record-book.md`)
+
+- [x] 3.1 Проверка журнала из 1.1 перенесена в `admitWithTakenRecordBookReturns409` и
+  `updateWithRecordBookOfAnotherStudentReturns409` (номер `Q5-A`), `takenRecordBookIsNotLogged` удалён: теперь журнал
+  проверяется там же, где ответ и состояние БД. С `logServerErrorDetail: "true"` оба теста падают на проверке журнала,
+  без него `StudentApiIT` проходит (п. 2, п. 5)
+- [x] 3.2 `proposal.md`: абзац о журнале PostgreSQL заменён ссылкой на design.md, убрано утверждение о проверке
+  агентом преподавателя; `design.md`: решение о тесте описывает перенос, в Open Questions записан вопрос пользователю (п. 12)
+
 ## Workflow follow-up
 
 - Архивировать изменение, влить `fix/log-record-book` в dev через `git merge --no-ff` по разрешению пользователя.
