@@ -1,5 +1,11 @@
 # Tasks
 
+## 0. Подтверждение плана
+
+- [ ] 0.1 Пользователь прочитал proposal, дельту, design и tasks. Его ответ записан в proposal строкой
+  «Решение пользователя: план одобрен? → <ответ>» отдельным коммитом (только текст) до первого коммита
+  в `src/`, `pom.xml`, `Dockerfile` или `compose.yaml`. Проверка: в `git log` этот коммит идёт раньше коммита из 1.1
+
 ## 1. Точные теги образов
 
 - [ ] 1.1 `compose.yaml`: `postgres:18.7`; `PostgresTestConfiguration.java`: `new PostgreSQLContainer("postgres:18.7")`.
