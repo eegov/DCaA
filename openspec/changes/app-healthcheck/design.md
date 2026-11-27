@@ -55,6 +55,7 @@ Spring Boot 4.1 по умолчанию публикует по HTTP тольк�
   закрепляет это интеграционным тестом. Страница `/actuator` со ссылками на `self` и `health` по умолчанию тоже открыта;
   она ничего не раскрывает сверх `health`, и выключать её отдельной настройкой изменение не стало.
   Точный состав тела health тест не закрепляет (он зависит от настроек групп), проверяются `status` и отсутствие деталей.
+  В контейнере тело оказалось `{"groups":["liveness","readiness"],"status":"UP"}`: группы проб Spring Boot добавил сам.
 - **Клиент: `curl` из apt в runtime-стадии.** В `Dockerfile` до `USER 10001`:
   `apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*`.
   Проба в `compose.yaml`: `["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]`; `-f` даёт ненулевой код
