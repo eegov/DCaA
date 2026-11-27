@@ -53,3 +53,14 @@
 | 4 | Javadoc у двух тестов 409 после названия сценария пересказывает проверку под ним («номер не попадает в журнал» = `doesNotContain("Q5-A")`) | `src/test/java/ru/dcaa/students/StudentApiIT.java:82`, `:213` | Сократить до ссылки на сценарий: `/** Ещё сценарий «Занятый номер при приёме» (service-runtime). */` и так же для редактирования |
 
 Решения автора по схлопыванию: убраны все четыре пункта. Из `design.md` удалены история переноса теста (п. 1) и абзац Context про `@ServiceConnection` (п. 2), из Out of scope в `proposal.md` строка о теге пересдачи (п. 3), javadoc двух тестов 409 сокращён до ссылки на сценарий (п. 4). После правок `./mvnw verify` → BUILD SUCCESS, 103 теста (surefire 5, failsafe 98), строк с `Q5-A` в выводе ноль.
+
+# Проверка правок fix/log-record-book
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 103 (surefire 5, failsafe 98), упало 0. `Q5-A` в выводе прогона 0 строк и ни в одном файле `target/failsafe-reports/`, при этом 2 строки `duplicate key` в выводе есть, то есть журнал Hibernate в вывод попадает.
+
+| № | Вопрос | Ответ | Доказательство | Важность |
+|---|---|---|---|---|
+| 1 | Каждое «убрано» сделано так, как записано? | ДА | `git diff 5264033..HEAD`: п. 1 удалено предложение о задаче 1.1 из `design.md:63`; п. 2 удалён абзац Context про `@ServiceConnection`, объяснение осталось в решении `design.md:48-49` (grep); п. 3 строка о теге удалена из `proposal.md` (grep по `proposal.md` пуст), в follow-up осталась `tasks.md:64`; п. 4 javadoc `StudentApiIT.java:82` и `:213` сокращён до ссылки на сценарий («из service-runtime» вместо предложенного «(service-runtime)», смысл тот же). Числа автора (103 теста, ноль `Q5-A`) совпали с прогоном (запуском и чтением) | |
+| 2 | В diff нет изменений сверх решений, кроме отчёта и `tasks.md`? | ДА | `git diff 5264033..HEAD --stat`: `design.md`, `proposal.md`, `StudentApiIT.java`, отчёт, `tasks.md` (раздел 4); каждый hunk в `design.md`, `proposal.md`, `StudentApiIT.java` относится к пунктам 1-4 (чтением) | |
+| 3 | Правки не ослабили проверки? | ДА | В `StudentApiIT.java` изменены только две строки javadoc; `assertProblem(..., CONFLICT)`, `count()` / `row(id)` и `doesNotContain("Q5-A")` в `:89-91` и `:219-221` не тронуты; оба теста прошли в `verify` (чтением и запуском) | |
+
+Итог: блокирующих 0, важных 0, мелких 0.
