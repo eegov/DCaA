@@ -18,15 +18,11 @@ Healthcheck у `app` уже был: `b782a35` добавил actuator и про�
 
 Решение пересматривается, потому что оба внешних отчёта по лабе 1 отметили отсутствие проверки готовности,
 а оценка сняла за это балл в критерии «Docker Compose и воспроизводимость» (proposal.md, Why).
-Довод «лаба 1 не требует» остаётся верным для деталей health, метрик и прочих эндпоинтов, их изменение не добавляет.
 
 Spring Boot 4.1 по умолчанию публикует по HTTP только `health`, а `management.endpoint.health.show-details`
 по умолчанию `never` (docs.spring.io/spring-boot/4.1/reference/actuator/endpoints.html). Индикатор `db`
 (`DataSourceHealthIndicator`) Spring Boot включает сам, когда есть `DataSource`: health отвечает `DOWN` и 503,
 если соединение с БД получить нельзя.
-
-Образы сейчас: `compose.yaml:5` `postgres:18`, `Dockerfile:2` `eclipse-temurin:25-jdk`, `Dockerfile:11`
-`eclipse-temurin:25-jre`, `PostgresTestConfiguration.java:19` `postgres:18`.
 
 ## Goals / Non-Goals
 
@@ -52,13 +48,10 @@ Spring Boot 4.1 по умолчанию публикует по HTTP тольк�
   - TCP-проба порта 8080: порт открыт раньше, чем приложение готово обслуживать запросы, и о БД ничего не говорит.
   Цена: зависимость `spring-boot-starter-actuator` в `pom.xml` (версию задаёт Spring Boot). `application.yaml`
   не меняется: умолчания уже открывают только `health` и прячут детали, а требование «Проверка готовности»
-  закрепляет это интеграционным тестом. Страница `/actuator` со ссылками на `self` и `health` по умолчанию тоже открыта;
-  она ничего не раскрывает сверх `health`, и выключать её отдельной настройкой изменение не стало.
-  Точный состав тела health тест не закрепляет (он зависит от настроек групп), проверяются `status` и отсутствие деталей.
-  В контейнере тело оказалось `{"groups":["liveness","readiness"],"status":"UP"}`: в Spring Boot 4.1
-  `management.endpoint.health.probes.enabled` по умолчанию `true`, поэтому `/actuator/health/liveness`
-  и `/actuator/health/readiness` тоже отвечают 200. Это подпути того же `health`, а не новые эндпоинты, и выключать их
-  отдельной настройкой изменение не стало: умолчание ничего не раскрывает и не требует правки `application.yaml`.
+  закрепляет это интеграционным тестом. По умолчанию открыты ещё страница `/actuator` со ссылками и подпути
+  `/actuator/health/liveness` и `/readiness` (в Spring Boot 4.1 `management.endpoint.health.probes.enabled` = `true`,
+  в контейнере тело health `{"groups":["liveness","readiness"],"status":"UP"}`). Они ничего не раскрывают сверх
+  `health`, поэтому изменение их не выключает, а тест проверяет только `status` и отсутствие деталей.
 - **Клиент: `curl` из apt в runtime-стадии.** В `Dockerfile` до `USER 10001`:
   `apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*`.
   Проба в `compose.yaml`: `["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]`; `-f` даёт ненулевой код
@@ -75,8 +68,7 @@ Spring Boot 4.1 по умолчанию публикует по HTTP тольк�
 - **Параметры healthcheck:** `interval: 5s`, `timeout: 3s`, `retries: 3`, `start_period: 60s`. Во время `start_period`
   неудачи не считаются, а первая удачная проба сразу делает контейнер `healthy`, поэтому запас не замедляет запуск.
   Сервис стартует за 6 с на хосте (второе ревью `feature/lab1-students`), в контейнере дольше из-за Liquibase и холодной JVM.
-  После старта три неудачи подряд переводят `app` в `unhealthy`. Неудачная проба длится до 3 с, следующая начинается
-  через `interval` после её конца, поэтому от потери БД до `unhealthy` проходит от 25 до 30 с (замеры: 22 с и 30 с).
+  После старта три неудачи подряд переводят `app` в `unhealthy`; от потери БД до `unhealthy` в замерах прошло 22 с и 30 с.
 - **`--wait` в README.** `docker compose up --wait` ждёт `healthy` у всех запущенных сервисов и возвращает ненулевой код,
   если сервис стал `unhealthy`. Так README сам проверяет готовность, и сценарий «Готовность контейнера сервиса»
   проверяется той же командой, которой пользуется проверяющий.
@@ -91,7 +83,7 @@ Spring Boot 4.1 по умолчанию публикует по HTTP тольк�
 - **Один тег PostgreSQL в двух местах** (`compose.yaml` и `PostgresTestConfiguration.java`) без общей константы:
   Compose и Java не делят конфигурацию, а сценарий «Теги в репозитории» ловит расхождение.
 - **springdoc не показывает actuator:** `springdoc.show-actuator` по умолчанию выключен, состав путей в `/v3/api-docs`
-  и сценарий «Коды ответов операций» не меняются; `OpenApiIT` это подтвердит.
+  и сценарий «Коды ответов операций» не меняются, `OpenApiIT` проходит без правок.
 
 ## Risks / Trade-offs
 

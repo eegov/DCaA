@@ -12,8 +12,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Сценарии service-runtime «Сервис готов» и «Только health» из требования «Проверка готовности». */
 @SpringBootTest
@@ -29,10 +27,9 @@ class HealthIT {
         MvcTestResult result = mvc.get().uri("/actuator/health").exchange();
 
         assertThat(result).hasStatus(HttpStatus.OK);
-        JsonNode body = JsonMapper.shared().readTree(result.getResponse().getContentAsByteArray());
-        assertThat(body.get("status").asString()).isEqualTo("UP");
-        assertThat(body.has("components")).isFalse();
-        assertThat(body.has("details")).isFalse();
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("UP");
+        assertThat(result).bodyJson().doesNotHavePath("$.components");
+        assertThat(result).bodyJson().doesNotHavePath("$.details");
     }
 
     @ParameterizedTest

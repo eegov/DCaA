@@ -39,3 +39,5 @@
 | 5 | «Довод «лаба 1 не требует» остаётся верным для деталей health, метрик и прочих эндпоинтов» повторяет Non-Goals (`design.md:88`) и Out of scope (`proposal.md:43`) | `openspec/changes/app-healthcheck/design.md:73` | Удалить предложение |
 | 6 | «Образы сейчас: `postgres:18`, `eclipse-temurin:25-jdk` ...» после изменения устарело и повторяет `proposal.md:7`; ссылки на строки (`compose.yaml:5`, `Dockerfile:11`) уже указывают на новые теги | `openspec/changes/app-healthcheck/design.md:80-81` | Удалить абзац, плавающие теги перечислены в proposal, Why |
 | 7 | «`OpenApiIT` это подтвердит» в будущем времени: проверка уже записана в `tasks.md` 2.2 и прошла | `openspec/changes/app-healthcheck/design.md:146` | Удалить придаточное или заменить на «`OpenApiIT` проходит без правок» |
+
+Решения по схлопыванию: убраны все семь пунктов (п. 1-7), ничего не оставлено.
