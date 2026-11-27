@@ -41,3 +41,14 @@
 | 7 | «`OpenApiIT` это подтвердит» в будущем времени: проверка уже записана в `tasks.md` 2.2 и прошла | `openspec/changes/app-healthcheck/design.md:146` | Удалить придаточное или заменить на «`OpenApiIT` проходит без правок» |
 
 Решения по схлопыванию: убраны все семь пунктов (п. 1-7), ничего не оставлено.
+
+# Проверка правок feature/app-healthcheck
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 106 (StudentTest 5, HealthIT 3, MigrationIT 2, OpenApiIT 6, ConcurrentExpelIT 1, StudentApiIT 89), упало 0. `openspec validate app-healthcheck --strict` → valid.
+
+| № | Вопрос | Ответ | Доказательство | Важность |
+|---|---|---|---|---|
+| 1 | Каждое «убрано» сделано так, как записано? | ДА | `git diff 5b7df98..HEAD`, чтением. П. 1: `HealthIT.java:30-32` через `bodyJson().extractingPath("$.status")` и `doesNotHavePath("$.components")`/`("$.details")`, импорты `JsonNode`/`JsonMapper` удалены. П. 2: `design.md:71` оставил только замеры «22 с и 30 с», вывод «от 25 до 30 с» убран. П. 3: два абзаца про `/actuator` и `liveness`/`readiness` слиты в один (`design.md:51-54`), тело `{"groups":[...],"status":"UP"}` сохранено. П. 4: `proposal.md:44` сведён к ссылке на design. П. 5, 6: предложение «Довод ... остаётся верным» и абзац «Образы сейчас» удалены (`grep "Образы сейчас\|25 до 30\|остаётся верным\|подтвердит"` по `openspec/changes/app-healthcheck/*.md` пуст). П. 7: `design.md:86` «`OpenApiIT` проходит без правок» | — |
+| 2 | В diff нет изменений сверх решений, кроме отчёта и `tasks.md`? | ДА | `git diff 5b7df98..HEAD --stat`: 5 файлов; кроме отчёта (строка решений) и `tasks.md` (раздел 7, задачи 7.1-7.3) все хунки `design.md`, `proposal.md`, `HealthIT.java` соответствуют п. 1-7, других правок нет (чтением) | — |
+| 3 | Правки не ослабили тесты? | ДА | `HealthIT.healthIsUpWithoutDetails` проверяет те же три условия: `status` = `UP` (раньше `body.get("status").asString()`, отсутствие поля падало бы NPE, теперь `extractingPath` падает на отсутствующем пути), нет `components`, нет `details` на верхнем уровне; статус 200 не тронут; `otherActuatorEndpointsAreNotPublished` не менялся. HealthIT 3 из 3 зелёные (запуском) | — |
+
+Итог: блокирующих 0, важных 0, мелких 0.
