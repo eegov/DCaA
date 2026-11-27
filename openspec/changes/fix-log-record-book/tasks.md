@@ -1,0 +1,36 @@
+# Tasks
+
+## 1. Номер зачётки вне журнала
+
+- [ ] 1.1 `StudentApiIT`: параметризованный тест `takenRecordBookIsNotLogged` на оба сценария требования
+  «Номер зачётки не попадает в журнал» (`POST /api/students` с занятым номером и `PUT /api/students/{id}` с номером
+  другого студента), номер `Q5-A`, вывод перехватывает `OutputCaptureExtension`. Тест проверяет 409 и то, что вывод
+  не содержит `Q5-A`. Запустить до исправления:
+  `.\mvnw.cmd verify "-Dit.test=StudentApiIT#takenRecordBookIsNotLogged" "-Dtest=NoSuchTest" "-Dsurefire.failIfNoSpecifiedTests=false"`.
+  Ожидаемо падают оба случая на проверке журнала, а не на статусе; число падений и строку из вывода записать
+  в коммит теста
+- [ ] 1.2 `application.yaml`: `spring.datasource.hikari.data-source-properties.logServerErrorDetail: false`
+  с комментарием, зачем. Проверка: команда из 1.1 проходит, в `target/failsafe-reports` и выводе прогона
+  нет `already exists`, остальные тесты `StudentApiIT` проходят (`-Dit.test=StudentApiIT`)
+- [ ] 1.3 Ручная проверка в контейнере: сервис из ветки в своём Compose-проекте на свободных портах, контейнеры
+  проекта `dcaa` не трогать.
+  `$env:DB_PORT="55442"; $env:APP_PORT="8091"; docker compose -p dcaa-logs --profile app up -d --build`,
+  два `POST /api/students` с номером `Q5-A` (второй даёт 409), затем
+  `docker compose -p dcaa-logs logs app | Select-String "Q5-A"` ничего не находит, а
+  `docker compose -p dcaa-logs logs app | Select-String "uq_students_record_book"` находит предупреждение Hibernate.
+  После проверки `docker compose -p dcaa-logs --profile app down -v`. Результат записать под задачей
+
+## 2. Проверка
+
+- [ ] 2.1 `openspec validate fix-log-record-book --strict` проходит
+- [ ] 2.2 `./mvnw verify` проходит до ревью
+- [ ] 2.3 Ревью в чистом контексте (скилл `code-review`): раунды, пока в последнем нет blocker и major
+- [ ] 2.4 Схлопывание и проверка правок по нему (шаги 4-6 скилла `code-review`), затем повторный `./mvnw verify`
+  проходит на итоговом коде ветки
+
+## Workflow follow-up
+
+- Архивировать изменение, влить `fix/log-record-book` в dev через `git merge --no-ff` по разрешению пользователя.
+- Журнал PostgreSQL (design.md, Open Questions): отдельное изменение после слияния `feature/app-healthcheck`,
+  если пользователь решит закрывать.
+- Тег пересдачи ставит пользователь.
