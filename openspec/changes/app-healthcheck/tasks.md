@@ -2,17 +2,17 @@
 
 ## 0. Подтверждение плана
 
-- [ ] 0.1 Пользователь прочитал proposal, дельту, design и tasks. Его ответ записан в proposal строкой
+- [x] 0.1 Пользователь прочитал proposal, дельту, design и tasks. Его ответ записан в proposal строкой
   «Решение пользователя: план одобрен? → <ответ>» отдельным коммитом (только текст) до первого коммита
   в `src/`, `pom.xml`, `Dockerfile` или `compose.yaml`. Проверка: в `git log` этот коммит идёт раньше коммита из 1.1
 
 ## 1. Точные теги образов
 
-- [ ] 1.1 `compose.yaml`: `postgres:18.7`; `PostgresTestConfiguration.java`: `new PostgreSQLContainer("postgres:18.7")`.
-- [ ] 1.2 `Dockerfile`: `eclipse-temurin:25.0.5.1_2-jdk` в стадии сборки и `eclipse-temurin:25.0.5.1_2-jre` в runtime-стадии.
+- [x] 1.1 `compose.yaml`: `postgres:18.7`; `PostgresTestConfiguration.java`: `new PostgreSQLContainer("postgres:18.7")`.
+- [x] 1.2 `Dockerfile`: `eclipse-temurin:25.0.5.1_2-jdk` в стадии сборки и `eclipse-temurin:25.0.5.1_2-jre` в runtime-стадии.
   Проверка сценария «Теги в репозитории» для 1.1 и 1.2: `git grep -n -E "(postgres|temurin):" -- compose.yaml Dockerfile src`
   находит ровно четыре строки, все с тегами выше
-- [ ] 1.3 Сценарий «Обе архитектуры», ручная проверка: для трёх тегов
+- [x] 1.3 Сценарий «Обе архитектуры», ручная проверка: для трёх тегов
   `docker buildx imagetools inspect <образ>` (или `docker manifest inspect`) показывает `linux/amd64` и `linux/arm64`
 
 ## 2. Эндпоинт health
