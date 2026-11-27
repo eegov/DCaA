@@ -26,7 +26,7 @@ esac
 
 # chore/* идёт без отчёта ревью, поэтому через него не проходят код, миграции, сборка и запуск
 # (src/, pom.xml, Dockerfile, compose.yaml: последние два реализуют сценарии service-runtime).
-# CLAUDE.md, «Инварианты». HEAD здесь ещё dev.
+# AGENTS.md, «Инварианты». HEAD здесь ещё dev.
 case "$merged" in
   chore/*)
     code=$(git -c core.quotepath=off diff --no-renames --name-only "HEAD...$merged" -- src pom.xml Dockerfile compose.yaml)

@@ -1,0 +1,53 @@
+#!/bin/sh
+# Git-хук post-checkout: Codex читает скиллы проекта из .agents/skills, Claude Code из .claude/skills.
+# Папка со скиллами одна (.claude/skills, в git), а .agents/skills ссылка на неё в каждом checkout.
+# Git не хранит junction Windows как ссылку, поэтому ссылку создаёт хук. Git for Windows заходит внутрь
+# junction, и `git add -A` положил бы в коммит копию скиллов, поэтому хук вписывает .agents/ в .git/info/exclude:
+# он общий для всех веток и worktree, в отличие от .gitignore, которого нет в старых ветках.
+# Путь с & или % без пробелов cmd разрежет, тогда ссылка не создастся и хук скажет об этом.
+# Срабатывает при переключении ветки и на git worktree add (третий аргумент 1). Вручную:
+#   sh .githooks/post-checkout 0 0 1
+# Исход хука checkout не отменяет, поэтому он всегда завершается с 0 и только печатает, что не вышло.
+[ "$3" = 1 ] || exit 0
+root=$(git rev-parse --show-toplevel) || exit 0
+target="$root/.claude/skills"
+link="$root/.agents/skills"
+[ -d "$target" ] || exit 0
+
+exclude=$(git rev-parse --git-path info/exclude)
+if ! grep -qx '/\.agents/' "$exclude" 2>/dev/null; then
+  mkdir -p "$(dirname "$exclude")"
+  # Без перевода строки в конце файла новая строка приклеилась бы к последней.
+  [ -s "$exclude" ] && [ -n "$(tail -c 1 "$exclude")" ] && echo >> "$exclude"
+  echo '/.agents/' >> "$exclude"
+fi
+
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) win=1 ;; *) win= ;; esac
+# Канонический путь папки: в Git Bash один каталог виден и как /tmp/..., и как /c/..., поэтому сравниваем Windows-пути.
+real() {
+  p=$(cd "$1" 2>/dev/null && pwd -P) || return 0
+  if [ -n "$win" ]; then cygpath -w "$p"; else echo "$p"; fi
+}
+
+if [ -L "$link" ]; then
+  # Junction хранит абсолютный путь: после переноса папки проекта он ведёт на старое место.
+  [ "$(real "$link")" = "$(real "$target")" ] && exit 0
+  if [ -n "$win" ]; then
+    # rmdir без /s снимает только саму ссылку, папку, на которую она указывала, не трогает.
+    MSYS_NO_PATHCONV=1 cmd /c rmdir "$(cygpath -w "$link")" >/dev/null
+  else
+    rm "$link"
+  fi
+elif [ -e "$link" ]; then
+  echo "post-checkout: $link не ссылка, оставляю как есть. Codex возьмёт скиллы из неё, а не из .claude/skills."
+  exit 0
+fi
+
+mkdir -p "$root/.agents"
+if [ -n "$win" ]; then
+  # Junction, а не symlink: symlink на Windows требует прав администратора или Developer Mode.
+  MSYS_NO_PATHCONV=1 cmd /c mklink /J "$(cygpath -w "$link")" "$(cygpath -w "$target")" >/dev/null
+else
+  ln -s ../.claude/skills "$link"
+fi || echo "post-checkout: не удалось создать $link, Codex не увидит скиллы проекта."
+exit 0
