@@ -41,8 +41,10 @@
 
 **Всё в Docker** (сервис и БД в одной сети `students`, сервис ходит в БД по имени `db`):
 ```powershell
-docker compose --profile app up -d --build
+docker compose --profile app up -d --build --wait
 ```
+Команда возвращается, когда сервис ответил на проверку готовности `/actuator/health`;
+после этого `docker compose --profile app ps` показывает у `app` и `db` состояние `healthy`.
 
 **Сервис локально, БД в Docker:**
 ```powershell
@@ -61,6 +63,24 @@ Swagger UI открывается по адресу http://localhost:8080/swagge
 паролем: образ PostgreSQL берёт пароль из `.env` только при первой инициализации пустого volume.
 Помогает `docker compose --profile app down -v` и снова `up` (данные при этом удалятся).
 
+## Пример через Swagger UI
+
+В Swagger UI у каждой операции есть кнопка **Try it out**, после неё **Execute** отправляет запрос,
+а ниже видны код ответа, заголовки и тело.
+
+1. `POST /api/students`: Try it out, Execute с готовым примером тела. Ответ 201, в заголовке `location`
+   адрес новой записи, в теле `id` и статус `ACTIVE`. Повторный Execute с тем же номером зачётки даёт 409.
+2. `GET /api/students/{id}`: в поле `id` число из ответа шага 1. Ответ 200 с тем же студентом.
+3. `POST /api/students/{id}/transfer`: тот же `id` и тело
+   ```json
+   {"course": 3, "groupName": "ПИбд-31"}
+   ```
+   Ответ 200, у студента курс 3 и новая группа. Тот же запрос ещё раз даёт 409: студент уже на 3 курсе.
+4. Ошибка типа: в теле шага 1 замените `"Иван"` на `123`. Ответ 400, запись не создаётся:
+   имя должно быть строкой.
+
+Коды ответов каждой операции перечислены в её разделе **Responses**, ошибки там описаны схемой `ProblemDetail`.
+
 ## Как заглянуть в БД
 
 Таблицу `students` создаёт Liquibase при первом старте сервиса, поэтому до запуска сервиса БД пустая.
@@ -77,6 +97,9 @@ docker compose cp docs/sql/seed-students.sql db:/tmp/seed.sql
 docker compose exec db psql -U students -d students -f /tmp/seed.sql
 ```
 Удалить их: `DELETE FROM students WHERE record_book_number LIKE 'SEED-%';` внутри psql.
+
+Список `GET /api/students` отдаётся без страниц. Сколько он отвечает на 100-1 000 000 студентов и до какого
+объёма это приемлемо: [docs/perf.md](docs/perf.md).
 
 ## Тесты
 

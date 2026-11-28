@@ -1,0 +1,40 @@
+package ru.dcaa.students;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/** Сценарии service-runtime «Сервис готов» и «Только health» из требования «Проверка готовности». */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(PostgresTestConfiguration.class)
+class HealthIT {
+
+    @Autowired
+    MockMvcTester mvc;
+
+    @Test
+    void healthIsUpWithoutDetails() {
+        MvcTestResult result = mvc.get().uri("/actuator/health").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo("UP");
+        assertThat(result).bodyJson().doesNotHavePath("$.components");
+        assertThat(result).bodyJson().doesNotHavePath("$.details");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/actuator/env", "/actuator/beans"})
+    void otherActuatorEndpointsAreNotPublished(String path) {
+        assertThat(mvc.get().uri(path).exchange()).hasStatus(HttpStatus.NOT_FOUND);
+    }
+}

@@ -1,19 +1,38 @@
-// Хук PreToolUse: Claude Code запускает его перед каждым вызовом Bash, PowerShell, Edit, Write, MultiEdit.
+// Хук PreToolUse: Claude Code запускает его перед каждым вызовом Bash, PowerShell, Edit, Write, MultiEdit,
+// Codex (через .codex/hooks.json, с флагом --codex) перед командой оболочки и apply_patch.
 // На вход (stdin) приходит JSON вызова: { tool_name, tool_input: { command | file_path, ... } }.
 // Ответ кодом выхода: 0 разрешает вызов, 2 запрещает. Текст из stderr агент получает как причину отказа
-// и может исправить действие. Правила здесь про необратимые действия: их нельзя доверять тексту в CLAUDE.md.
+// и может исправить действие. Codex на Windows запускает хук через powershell -Command: код 2 до него
+// не доходит, хук считается упавшим, и команда проходит. Поэтому Codex получает отказ JSON-ом с кодом 0.
+// Правила здесь про необратимые действия: их нельзя доверять тексту в AGENTS.md.
 const { execFileSync } = require('node:child_process');
-const { readFileSync } = require('node:fs');
+const { readFileSync, existsSync, realpathSync } = require('node:fs');
 const path = require('node:path');
 
 // Ручная проверка из docs/harness.md: если в PowerShell 5.1 $OutputEncoding равен UTF-8, строка приходит с BOM.
 const call = JSON.parse(readFileSync(0, 'utf8').replace(/^\uFEFF/, ''));
-const projectDir = process.env.CLAUDE_PROJECT_DIR || call.cwd;
+// Codex не передаёт корень проекта, а cwd его сессии может быть подкаталогом.
+function gitRoot(dir) {
+  try {
+    return execFileSync('git', ['rev-parse', '--show-toplevel'],
+      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return dir;
+  }
+}
+const projectDir = process.env.CLAUDE_PROJECT_DIR || gitRoot(call.cwd);
 const CHANGELOG_DIR = 'src/main/resources/db/changelog/';
 const CHANGELOG_MASTER = 'db.changelog-master.yaml';
+const FOR_CODEX = process.argv.includes('--codex');
 
 function deny(reason) {
-  process.stderr.write(`Заблокировано хуком .claude/hooks/guard.js: ${reason}\n`);
+  const message = `Заблокировано хуком .claude/hooks/guard.js: ${reason}`;
+  if (FOR_CODEX) {
+    process.stdout.write(JSON.stringify({ hookSpecificOutput: {
+      hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: message } }));
+    process.exit(0);
+  }
+  process.stderr.write(`${message}\n`);
   process.exit(2);
 }
 
@@ -165,9 +184,59 @@ if (call.tool_name === 'Bash' || call.tool_name === 'PowerShell') {
   process.exit(0);
 }
 
-// Edit / Write / MultiEdit: changeset, который уже есть в ветке dev, менять нельзя.
-const relative = path.relative(projectDir, call.tool_input.file_path || '').split(path.sep).join('/');
-if (relative.startsWith(CHANGELOG_DIR) && changesetsInDev().includes(relative)) {
-  deny(`${relative} уже влит в dev и мог быть применён. Создай новый changeset по образцу 001 и подключи его в db.changelog-master.yaml`);
+// Файлы, которые меняет вызов. Edit / Write / MultiEdit Claude передают file_path, apply_patch Codex передаёт
+// текст патча в command: пути стоят в строках *** Add/Update/Delete File: и *** Move to:, от cwd сессии.
+// Путь в стиле Git Bash (/c/Users/...) Windows прочитал бы как C:\c\Users\...
+function fromMsys(p) {
+  return process.platform === 'win32' && /^\/[a-z]\//i.test(p) ? `${p[1]}:${p.slice(2)}` : p;
+}
+const files = call.tool_name === 'apply_patch'
+  ? [...(call.tool_input.command || '').matchAll(/^\s*\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+?)\s*$/gm)]
+    .map((m) => path.resolve(call.cwd, fromMsys(m[1])))
+  : [fromMsys(call.tool_input.file_path || '')];
+
+// Windows не различает регистр в путях и срезает точки и пробелы в конце каждого имени: .ENV и ".env." это тот же
+// .env, а папка "changelog." та же changelog. Node такой путь как существующий не видит, поэтому чистим здесь.
+const normalize = (p) => p.split(path.sep).join('/').replace(/[. ]+(\/|$)/g, '$1').toLowerCase();
+// Путь считается от корня того checkout, где лежит файл: worktree в .claude/worktrees/ лежат внутри
+// основной папки, и от её корня changeset worktree выглядел бы как .claude/worktrees/<имя>/src/...
+// Новый файл ещё не существует, поэтому корень ищется от ближайшей существующей папки.
+// Файл вне этого репозитория (другой репозиторий или папка без git) guard не касается: null.
+function gitCommonDir(dir) {
+  try {
+    return realPath(path.resolve(dir, execFileSync('git', ['rev-parse', '--git-common-dir'],
+      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()));
+  } catch {
+    return null;
+  }
+}
+const projectCommonDir = gitCommonDir(projectDir);
+// Настоящий путь файла: через junction, короткое имя 8.3 (DISTRI~1) или папку с точкой в конце имени
+// тот же файл виден под другой строкой. Несуществующий хвост пути (новый файл) дописывается как есть.
+function realPath(file) {
+  let dir = file;
+  while (!existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  return path.join(realpathSync.native(dir), path.relative(dir, file));
+}
+function checkoutRoot(file) {
+  let dir = path.dirname(file);
+  while (!existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  const common = gitCommonDir(dir);
+  if (!common || !projectCommonDir || path.relative(common, projectCommonDir) !== '') return null;
+  return gitRoot(dir);
+}
+for (const file of files.map(realPath)) {
+  const root = checkoutRoot(file);
+  if (!root) continue;
+  const relative = normalize(path.relative(realPath(root), file));
+  // У Claude правку .env запрещает ещё и deny в .claude/settings.json, у Codex такого списка нет.
+  if (relative === '.env') {
+    deny('в .env лежат локальные пароли, агент их не меняет. Пример значений в .env.example');
+  }
+  // Changeset, который уже есть в ветке dev, менять нельзя.
+  const merged = relative.startsWith(CHANGELOG_DIR) && changesetsInDev().find((f) => normalize(f) === relative);
+  if (merged) {
+    deny(`${merged} уже влит в dev и мог быть применён. Создай новый changeset по образцу 001 и подключи его в db.changelog-master.yaml`);
+  }
 }
 process.exit(0);

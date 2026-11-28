@@ -8,6 +8,11 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:students}
     username: ${DB_USER:students}
     password: ${DB_PASSWORD:students}
+    hikari:
+      data-source-properties:
+        # Без Detail сервера в тексте SQLException: иначе Hibernate пишет в журнал значение ключа,
+        # например номер зачётки при конфликте. Не в URL: в тестах @ServiceConnection подменяет URL.
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:
@@ -17,8 +22,10 @@ spring:
       fail-on-unknown-properties: true
       accept-float-as-int: false          # "course": 2.9 даёт 400, а не курс 2
     mapper:
-      allow-coercion-of-scalars: false    # "course": "3" даёт 400, а не курс 3
+      allow-coercion-of-scalars: false    # "course": "3" даёт 400, а не курс 3; на строковые поля не действует,
+                                          # их строгость задаёт JacksonConfiguration
 
 springdoc:
+  default-produces-media-type: application/json   # тип успешных ответов в OpenAPI; без него springdoc пишет */*
   swagger-ui:
     path: /swagger-ui.html
