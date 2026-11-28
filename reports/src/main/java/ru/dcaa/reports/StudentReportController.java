@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Отчёт по студентам из общей БД. Только чтение: схему создаёт и записи меняет сервис студентов.
- * Объявлен только GET, на остальные методы Spring MVC отвечает 405.
  */
 @RestController
 @RequestMapping("/api/reports")

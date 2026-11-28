@@ -18,7 +18,7 @@ public class PostgresTestConfiguration {
 
     @Bean
     @ServiceConnection
-    PostgreSQLContainer postgres() {
+    PostgreSQLContainer postgres() throws Exception {
         var postgres = new PostgreSQLContainer("postgres:18.7");
         postgres.start();
         // Схема готова раньше, чем контекст создаст DataSource: сервис отчётов стартует на ней, как в Compose.
@@ -26,9 +26,6 @@ public class PostgresTestConfiguration {
              var migration = new Liquibase("db/changelog/db.changelog-master.yaml", resources,
                      new JdbcConnection(postgres.createConnection("")))) {
             migration.update(new Contexts());
-        } catch (Exception failure) {
-            postgres.stop();
-            throw new IllegalStateException("Не удалось подготовить схему сервиса студентов", failure);
         }
         return postgres;
     }

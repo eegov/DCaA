@@ -4,15 +4,13 @@ server:
 spring:
   application:
     name: gateway
-  config:
-    import: optional:file:.env[.properties]
   cloud:
     gateway:
       server:
         webmvc:
-          # Без этого свойства фильтр X-Forwarded выключен, и сервис студентов строил бы Location на свой адрес.
-          # Доверяем loopback и частным сетям: в контейнер запрос с хоста приходит с адреса моста Docker.
-          trusted-proxies: 127\.0\.0\.1|0:0:0:0:0:0:0:1|10\..*|172\.(1[6-9]|2\d|3[01])\..*|192\.168\..*
+          # Без этого свойства шлюз не ставит X-Forwarded-* и Forwarded, и сервис студентов строил бы Location
+          # на свой адрес. Присланные клиентом заголовки снимает фильтр из GatewayApplication, поэтому любой адрес.
+          trusted-proxies: .*
           # Путь передаётся без изменений. Путь без маршрута обрабатывает сам Spring MVC и отвечает 404.
           routes:
             - id: students

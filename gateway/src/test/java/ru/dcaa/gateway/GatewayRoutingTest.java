@@ -91,27 +91,15 @@ class GatewayRoutingTest {
         assertThat(STUDENTS.received.get()).isNull();
     }
 
-    @Test
-    void serviceGetsGatewayAddressInForwardedHeaders() throws Exception {
-        STUDENTS.respond(201, "application/json", "{}");
-
-        send("POST", "/api/students", "{}");
-
-        assertGatewayAddressIn(STUDENTS.received.get());
-    }
-
     /** Клиент присылает свои заголовки переадресации: до сервиса доходит только адрес шлюза. */
     @Test
-    void clientForwardingHeadersDoNotReachService() throws Exception {
+    void serviceGetsGatewayAddressInsteadOfClientForwardingHeaders() throws Exception {
         STUDENTS.respond(201, "application/json", "{}");
 
         send("POST", "/api/students", "{}",
                 "Forwarded", "proto=https;host=evil.example", "X-Forwarded-Host", "evil.example");
 
-        assertGatewayAddressIn(STUDENTS.received.get());
-    }
-
-    private void assertGatewayAddressIn(Received received) {
+        Received received = STUDENTS.received.get();
         assertThat(received.forwardedHost()).isEqualTo("localhost:" + port);
         assertThat(received.forwarded()).contains("host=\"localhost:" + port + "\"").doesNotContain("evil");
     }

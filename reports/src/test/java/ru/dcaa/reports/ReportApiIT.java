@@ -21,8 +21,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 /**
- * Сценарии спецификации student-reports. Схему создаёт Liquibase из changelog сервиса студентов
- * (он подключён к тестовым ресурсам в reports/pom.xml), записи тест вставляет SQL-ом.
+ * Сценарии спецификации student-reports на схеме из changelog сервиса студентов, записи тест вставляет SQL-ом.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

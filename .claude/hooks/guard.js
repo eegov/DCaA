@@ -21,9 +21,9 @@ function gitRoot(dir) {
   }
 }
 const projectDir = process.env.CLAUDE_PROJECT_DIR || gitRoot(call.cwd);
-// Лаба 2 перенесла код в students/src/. Пока перенос не влит в dev, влитый 001 лежит в dev по старому пути,
-// поэтому changeset сравниваются по пути внутри каталога changelog, а dev просматривается по обоим путям.
-const CHANGELOG_DIRS = ['src/main/resources/db/changelog/', 'students/src/main/resources/db/changelog/'];
+// Changeset сравниваются по пути внутри каталога changelog, а не по пути от корня: так влитый в dev 001
+// узнаётся и после переноса модуля (лаба 2 перенесла src/ в students/src/).
+const CHANGELOG_DIR = 'src/main/resources/db/changelog/';
 const CHANGELOG_MASTER = 'db.changelog-master.yaml';
 const FOR_CODEX = process.argv.includes('--codex');
 
@@ -38,19 +38,20 @@ function deny(reason) {
   process.exit(2);
 }
 
-// Changeset-файлы, которые уже есть в dev: Liquibase хранит checksum каждого применённого changeset,
-// после правки приложение не стартует с ValidationFailedException на любой БД, где миграция уже прошла.
-// Путь файла внутри каталога changelog или null, если файл не в changelog.
+// Путь файла внутри каталога changelog любого модуля или null, если файл не в changelog.
 function insideChangelog(file) {
-  const dir = CHANGELOG_DIRS.find((d) => file.startsWith(d));
-  return dir ? file.slice(dir.length) : null;
+  if (file.startsWith(CHANGELOG_DIR)) return file.slice(CHANGELOG_DIR.length);
+  const at = file.indexOf(`/${CHANGELOG_DIR}`);
+  return at === -1 ? null : file.slice(at + 1 + CHANGELOG_DIR.length);
 }
 
+// Changeset-файлы, которые уже есть в dev: Liquibase хранит checksum каждого применённого changeset,
+// после правки приложение не стартует с ValidationFailedException на любой БД, где миграция уже прошла.
 function changesetsInDev() {
   try {
-    return execFileSync('git', ['ls-tree', '-r', '--name-only', 'dev', '--', ...CHANGELOG_DIRS],
+    return execFileSync('git', ['ls-tree', '-r', '--name-only', 'dev'],
       { cwd: projectDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-      .split('\n').filter((f) => f && !f.endsWith(CHANGELOG_MASTER));
+      .split('\n').filter((f) => insideChangelog(f) !== null && !f.endsWith(CHANGELOG_MASTER));
   } catch {
     return [];
   }

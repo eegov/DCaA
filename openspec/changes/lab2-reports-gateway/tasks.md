@@ -50,6 +50,13 @@
 
 - [x] `design.md` и задача 2.1 описывают тестовые ресурсы reports без `src/test/resources`, а тест шлюза с проверкой `Forwarded` и `X-Forwarded-Host` (п. 12).
 
+## Исправления по ревью, схлопывание
+
+- [x] Шлюз: `trusted-proxies: .*`, без импорта файла окружения; проверено в Docker, что `Location` через шлюз ведёт на шлюз при подменённых заголовках (п. 1, 2).
+- [x] `PostgresTestConfiguration` без лишнего `catch`; дублирующий тест шлюза слит с тестом подменённых заголовков; лишние комментарии убраны (п. 3, 4, 8).
+- [x] `guard.js` узнаёт влитый changeset по пути внутри `src/main/resources/db/changelog/` любого модуля (п. 5).
+- [x] `design.md`: значение `trusted-proxies` и флаг сборки в Dockerfile (п. 1, 7).
+
 ## Workflow follow-up
 
 - Архивировать изменение (`/openspec-archive-change`) после ревью.
