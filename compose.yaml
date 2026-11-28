@@ -2,7 +2,7 @@ name: dcaa
 
 services:
   db:
-    image: postgres:18
+    image: postgres:18.7
     environment:
       POSTGRES_DB: ${DB_NAME:-students}
       POSTGRES_USER: ${DB_USER:-students}
@@ -36,6 +36,13 @@ services:
     depends_on:
       db:
         condition: service_healthy   # сервис стартует, когда PostgreSQL принимает соединения
+    healthcheck:
+      # healthy, когда /actuator/health отвечает 200; без БД health ждёт соединения дольше timeout, и проба падает
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
 
 networks:
   students:
