@@ -9,6 +9,7 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -16,6 +17,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -28,12 +31,13 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Сценарии спецификаций student-records и service-runtime (документация API).
+ * Сценарии спецификаций student-records и service-runtime (документация API, журнал).
  * Тесты проверяют статус и тело ответа, а тесты изменяющих операций ещё и состояние БД.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
+@ExtendWith(OutputCaptureExtension.class)
 class StudentApiIT {
 
     /**
@@ -93,14 +97,16 @@ class StudentApiIT {
         assertThat(row(1)).containsAllEntriesOf(LONGEST_ROW).containsEntry("course", course);
     }
 
+    /** Ещё сценарий «Занятый номер при приёме» из service-runtime. */
     @Test
-    void admitWithTakenRecordBookReturns409() {
-        admit("100");
+    void admitWithTakenRecordBookReturns409(CapturedOutput output) {
+        admit("Q5-A");
 
-        MvcTestResult result = post("/api/students", admitJson("100"));
+        MvcTestResult result = post("/api/students", admitJson("Q5-A"));
 
         assertProblem(result, HttpStatus.CONFLICT);
         assertThat(count()).isEqualTo(1);
+        assertThat(output).doesNotContain("Q5-A");
     }
 
     // --- Просмотр ---
@@ -232,13 +238,15 @@ class StudentApiIT {
         assertThat(row(id)).containsEntry("record_book_number", "100");
     }
 
+    /** Ещё сценарий «Занятый номер при редактировании» из service-runtime. */
     @Test
-    void updateWithRecordBookOfAnotherStudentReturns409() {
-        admit("100");
+    void updateWithRecordBookOfAnotherStudentReturns409(CapturedOutput output) {
+        admit("Q5-A");
         long id = admit("200");
 
-        assertProblem(put("/api/students/" + id, updateJson("100")), HttpStatus.CONFLICT);
+        assertProblem(put("/api/students/" + id, updateJson("Q5-A")), HttpStatus.CONFLICT);
         assertThat(row(id)).containsEntry("record_book_number", "200");
+        assertThat(output).doesNotContain("Q5-A");
     }
 
     // --- Перевод на курс ---
