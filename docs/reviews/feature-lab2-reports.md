@@ -42,3 +42,48 @@
 Итог: блокирующих 2, важных 1, мелких 1.
 
 Главное, что нужно исправить: на входе в шлюз формировать сведения о внешнем адресе из доверенного источника и проверить `Location` при наличии входящих proxy-заголовков. В README дать команды проверки для bash/zsh. Для reports проверить запуск на заранее созданной схеме и тело ответа 405.
+
+# Ревью feature/lab2-reports, раунд 2
+
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 240 (students 5 + 219, reports 6, gateway 10), упало 0.
+
+Проверен `fdf84c6` относительно `dev`. Отдельно запущен `gateway/target/gateway.jar` на порту 18099 с HTTP-заглушкой, которая возвращает полученные заголовки `*Forward*`. Запрос с `X-Forwarded-Host: evil.example`, `X-Forwarded-Proto: https` и `Forwarded: host=evil.example;proto=https` дошёл до заглушки с `X-Forwarded-Host: localhost:18099` и `Forwarded: proto=http;host="localhost:18099";for=...`. Это тот же результат, что без входящих заголовков. После опыта оба процесса остановлены.
+
+| № | Вопрос | Ответ | Доказательство | Важность |
+|---|---|---|---|---|
+| 1 | Выполнено каждое требование лабы 2? | ДА | Второй сервис на той же БД (`compose.yaml:50`, `reports/src/main/resources/application.yaml:10`), список (`StudentReportController.java:26`), шлюз с маршрутами к обоим сервисам (`gateway/src/main/resources/application.yaml:17`), коллекция Postman (`docs/postman/dcaa.postman_collection.json`: 8 запросов через шлюз и напрямую). Проверено чтением и запуском `verify`. Прогон Newman взят из `tasks.md:26`, сам коллекцию не запускал. | |
+| 2 | Каждый сценарий спецификации покрыт тестом, который проверяет статус, тело и БД? | НЕТ | Сценарий «Приём студента через шлюз» (`specs/api-gateway/spec.md:28`) проверен двумя половинами, и между ними остаётся щель. Шлюз передаёт сервису и `X-Forwarded-Host`, и `Forwarded` (видно в опыте выше). При наличии `Forwarded` students строит `Location` по нему (`ForwardedHeaderUtils`, стратегия `framework` в `students/src/main/resources/application.yaml:3`). Заглушка в `GatewayRoutingTest.java:178` записывает только `X-Forwarded-Host`, а `StudentApiIT.java:90` отправляет только `X-Forwarded-Host`. Значение `Forwarded` не проверяет ни один тест в `verify`. Сценарий: шлюз снова передаёт в `Forwarded` чужой хост (именно так выглядел блокер п. 10 раунда 1) → клиент получает `Location` не на шлюз, а `verify` остаётся зелёным. Регрессионный тест `GatewayRoutingTest.java:108` вызывает метод бина напрямую на `MockHttpServletRequest`. Он пройдёт, если убрать `@Bean`, `setOrder` или фильтр из цепочки. Проверено чтением и запуском. Остальные сценарии покрыты (таблица ниже). «Изменения видны сразу» и «Изменение через шлюз» проверены составно: `ReportApiIT` вставляет строки после старта контекста, `StudentApiIT` проверяет запись в БД, шлюз проверен на заглушке. Межсервисную часть проверяет только Newman вне `verify`. | major |
+| 3 | Нет кода, эндпоинтов, полей и зависимостей сверх спецификации и лабы? | ДА | Новый `FilterRegistrationBean` (`GatewayApplication.java:17`) обслуживает требование «Ссылки в ответах ведут на шлюз» и описан в `design.md:61`. `liquibase-core` имеет scope `test` (`reports/pom.xml:52`). `jar tf reports/target/reports.jar` не показывает ни Liquibase, ни changelog (0 совпадений). Проверено чтением и командой. | |
+| 4 | Нет мест, где ошибка проглатывается или превращается в 500 без причины? | ДА | `PostgresTestConfiguration.java:29` останавливает контейнер и пробрасывает исключение с причиной. Недоступный сервис за шлюзом исключён в `proposal.md:50`. Проверено чтением. | |
+| 5 | Нет дублирования логики и копипасты? | ДА | `StudentReportRow` повторяет поля `StudentResponse` по решению из design.md, общей логики нет. `PostgresTestConfiguration` в reports отличается от варианта students подготовкой схемы. Проверено чтением. | |
+| 6 | Нет мёртвого кода и конфигурации? | НЕТ | `reports/pom.xml:64` объявляет test resource `src/test/resources`, но каталога `reports/src/test/resources` нет (`ls -R reports/src`). Проверено командой. | minor |
+| 7 | Входные данные проверяются на границе? | ДА | Новых входных DTO нет. У GET отчёта нет параметров. Проверки students не менялись (`StudentApiIT.java:415`, `:490`, тесты прошли). | |
+| 8 | Схему создаёт только Liquibase, Hibernate её проверяет? | ДА | `students/src/main/resources/application.yaml:23` задаёт `validate`. В логе reports changeset 001 применён один раз из тестовой конфигурации. Автоконфигурации Liquibase в reports нет, потому что нет `spring-boot-liquibase`. Проверено запуском и чтением лога `verify`. | |
+| 9 | Бизнес-правила можно проверить без ручного запуска системы? | ДА | `StudentTest` работает без БД. `ReportApiIT` и `StudentApiIT` используют Testcontainers, `GatewayRoutingTest` использует заглушки на `HttpServer`. Всё прошло в `verify`. | |
+| 10 | Нет ошибок логики, гонок, пропущенных крайних случаев? | ДА | Блокер раунда 1 исправлен: `ForwardedHeaderFilter` с `removeOnly` (`GatewayApplication.java:17`) убирает клиентские заголовки до Gateway, и Gateway строит свои по принятому запросу. Проверено запуском jar с подменёнными заголовками (см. выше). Пробел в тестах этого случая описан в п. 2. | |
+| 11 | По README можно с нуля запустить оба режима? | ДА | Команды для Docker (`README.md:53`) и локального режима (`:64`), а для Linux и macOS `curl` (`:77`) и `./mvnw` (`:34`). Проверено чтением. Время холодного старта не измерял. | |
+| 12 | Документация без устаревших утверждений? | НЕТ | `reports/pom.xml:62`: «где его ищет Spring Boot». После перехода на `liquibase-core` changelog ищет `PostgresTestConfiguration`, а не Boot. `PostgresTestConfiguration.java:24`: «до запуска Spring-контекста». На деле бин создаётся во время refresh контекста, до DataSource. Проверено чтением. | minor |
+| 13 | Нет секретов, логов, артефактов? | ДА | В `git diff dev...HEAD --name-only` нет `*.log`, `target/`, `*.jar`. `git grep` по `api_key`, `secret`, `PRIVATE KEY` ничего не нашёл. `git ls-files .claude/worktrees study` дал 0. Каталоги `.postman/` и `postman/` не отслеживаются. Проверено командами. | |
+| 14 | Коммиты в Conventional Commits, каждый делает одно? | НЕТ | `fdf84c6 fix(gateway): ...` содержит фильтр шлюза, перевод тестовой схемы reports на `liquibase-core` (`reports/pom.xml`, `PostgresTestConfiguration`, `ReportApiIT`), README, AGENTS.md и отчёт раунда 1. В заголовке упомянут только шлюз. `c830974` по заголовку делает две вещи («and»), туда же попал `docs/perf.md`. Проверено `git show --stat`. | minor |
+| 15 | Совпадают фактические ответы, OpenAPI и тесты? | ДА | Students: коды семи операций сверяет `OpenApiIT` (8 тестов), фактические ответы проверяет `StudentApiIT`. Новое `Location` через шлюз описано в п. 2. Reports: 200 в `ReportApiIT.java:44`, 405 с ProblemDetail в `:87`. Это ответ фреймворка, описание не требуется (`proposal.md:49` исключает Swagger у reports и gateway). Проверено запуском. | |
+
+### Статус студента и операция
+
+Сценарии взяты из `openspec/specs/student-records/spec.md` и `specs/student-reports/spec.md`. Строки указаны в `StudentApiIT.java`, если не сказано иное. Все тесты прошли.
+
+| Операция | ACTIVE | EXPELLED |
+|---|---|---|
+| Список | 200, `:125` | 200, `:125` |
+| Получить по id | 200, `:138` | 200, `:149` |
+| Редактировать | 200, `:194` | 409, `:243` |
+| Перевести на другой курс | 200, `:265` | 409, `:299` |
+| Перевести на текущий курс | 409, `:291` | 409 по сценарию «Перевод отчисленного». Он не различает курс и не задаёт порядок проверок, поэтому отдельной клетки нет, покрывает `:299` |
+| Отчислить | 200, `:310` | 200, `:323` |
+| Удалить | 204, `:338` | 204, `:347` |
+| Отчёт | 200, `ReportApiIT.java:44` | 200, `ReportApiIT.java:44` |
+
+Итог: блокирующих 0, важных 1, мелких 3.
+
+Главное, что нужно исправить: в `GatewayRoutingTest` отправить через шлюз запрос с подменёнными `Forwarded` и `X-Forwarded-Host` и проверить, что заглушка получила в обоих адрес шлюза. Для этого заглушка должна записывать и `Forwarded`. Тест на изолированный фильтр после этого не нужен.
+
+П. 14 не исправлено, потому что разделить уже сделанные коммиты можно только переписав историю ветки, а после ревью её не переписываем (`.githooks/pre-rebase`, AGENTS.md, раздел Git). Следующие правки идут отдельными коммитами по назначению.
