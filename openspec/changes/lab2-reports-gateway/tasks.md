@@ -8,7 +8,7 @@
 
 ## 2. Сервис отчётов
 
-- [x] 2.1 Модуль `reports` (webmvc, jdbc, postgresql; `liquibase-core` и Testcontainers в scope test, test resource `../students/src/main/resources` с include `db/**` плюс `src/test/resources`), `server.port: 8082`, тот же `.env` и datasource, что у `students`, без Liquibase в runtime; `./mvnw -pl reports -am compile` проходит, `mvn dependency:tree -pl reports` не показывает Liquibase в scope compile или runtime
+- [x] 2.1 Модуль `reports` (webmvc, jdbc, postgresql; `liquibase-core` и Testcontainers в scope test, test resource `../students/src/main/resources` с include `db/**`), `server.port: 8082`, тот же `.env` и datasource, что у `students`, без Liquibase в runtime; `./mvnw -pl reports -am compile` проходит, `mvn dependency:tree -pl reports` не показывает Liquibase в scope compile или runtime
 - [x] 2.2 `GET /api/reports/students` на `JdbcClient`: все студенты по `id` со всеми полями; `ReportApiIT` на `postgres:18.7` (тот же тег, что в `compose.yaml` и тестах students) и на схеме из changelog студентов покрывает сценарии «Отчёт по студентам» (активные и отчисленные, порядок, поля), «Пустая БД», «Старт сервиса отчётов» (в схеме только `students` и таблицы Liquibase), «Изменяющий запрос» (405, записи не изменились)
 - [x] 2.3 Сценарий «Изменения видны сразу»: ручная проверка на запущенных `students` и `reports`: после приёма и отчисления через сервис студентов отчёт без перезапуска показывает новую запись со статусом `EXPELLED`; Newman на контейнерном стеке подтвердил оба состояния: отчёт сразу показал новую запись как `ACTIVE`, после отчисления как `EXPELLED`
 
@@ -45,6 +45,10 @@
 - [x] `StudentApiIT` отправляет `Forwarded` вместе с `X-Forwarded-Host`, как шлюз, и проверяет `Location` на адрес шлюза (п. 2).
 - [x] Из `reports/pom.xml` убран несуществующий test resource `src/test/resources` (п. 6).
 - [x] Комментарии в `reports/pom.xml` и `PostgresTestConfiguration` описывают, кто и когда применяет changelog (п. 12).
+
+## Исправления по ревью, раунд 3
+
+- [x] `design.md` и задача 2.1 описывают тестовые ресурсы reports без `src/test/resources`, а тест шлюза с проверкой `Forwarded` и `X-Forwarded-Host` (п. 12).
 
 ## Workflow follow-up
 
