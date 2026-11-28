@@ -164,3 +164,19 @@
 - п. 8 убрано: строка про 405 в `StudentReportController` и скобка в `ReportApiIT`.
 
 После правок `./mvnw verify` → BUILD SUCCESS, тестов 239.
+
+# Проверка правок feature/lab2-reports
+
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 239 (students 5 + 219, reports 6, gateway 9), упало 0.
+
+Проверен `git diff 85e885d..HEAD` (коммит `38d6ea2`).
+
+| № | Вопрос | Ответ | Доказательство | Важность |
+|---|---|---|---|---|
+| 1 | Каждое «убрано» сделано так, как записано? | ДА | Чтение diff. П. 1: `gateway/src/main/resources/application.yaml:13` `trusted-proxies: .*`, комментарий про мост Docker заменён объяснением значения, `design.md:60`–`:61` без фразы о частных сетях. П. 2: `spring.config.import` из конфигурации шлюза удалён, шлюз читает только `STUDENTS_URL`/`REPORTS_URL` с умолчаниями (`application.yaml:17`, `:21`), их задаёт `compose.yaml:77`. П. 3: `PostgresTestConfiguration.java:21` `throws Exception`, `catch` удалён, try-with-resources остался. П. 4: `serviceGetsGatewayAddressInForwardedHeaders` и `assertGatewayAddressIn` удалены, обе проверки стоят в `GatewayRoutingTest.java:102`–`:104`. П. 5: `guard.js:26` одна константа, `insideChangelog` (`:42`–`:46`) находит каталог changelog в любом модуле, `changesetsInDev` (`:50`–`:54`) фильтрует весь `ls-tree dev` через неё; по `git ls-tree -r --name-only dev` влитый `src/main/resources/db/changelog/001-create-students.sql` даёт хвост `001-create-students.sql`, как и `students/src/...`, так что правка перенесённого 001 отклоняется (`guard.js:246`–`:249`, проверено чтением: прямой запуск хука на этом пути хук сам заблокировал). Комментарий о checksum стоит над `changesetsInDev` (`:48`–`:49`). П. 6: `compose.yaml` в diff нет, как и решено. П. 7: `design.md:99`. П. 8: `StudentReportController.java:11` без строки про 405, `ReportApiIT.java:24` без скобки | — |
+| 2 | В diff нет изменений сверх таблиц и решений, кроме отчёта и `tasks.md`? | ДА | Чтение diff: 9 файлов, все правки относятся к пп. 1–5, 7, 8. Мелкие отступления внутри пунктов: тест из п. 4 переименован в `serviceGetsGatewayAddressInsteadOfClientForwardingHeaders` вместо сохранения имени `clientForwardingHeadersDoNotReachService`; javadoc `ReportApiIT` переписан целиком, а не только без скобки; новое имя и текст смысл не меняют | minor |
+| 3 | Правки не ослабили проверки? | ДА | Чтение и прогон. `GatewayRoutingTest.java:102`–`:104` проверяет то же, что оба прежних теста: `X-Forwarded-Host` равен адресу шлюза и `Forwarded` содержит его без `evil`. Без `trusted-proxies` тест падает на `forwardedHost()` (заголовка нет), без `removeOnly` на `doesNotContain("evil")`, то есть удалённый тест не ловил ничего сверх оставшегося. В `PostgresTestConfiguration` ошибка миграции по-прежнему роняет контекст, теперь исходным исключением. `ReportApiIT` и `StudentReportController` изменены только в комментариях. Число тестов 240 → 239 ровно на удалённый тест | — |
+
+Итог: блокирующих 0, важных 0, мелких 1.
+
+Minor (имя теста и javadoc `ReportApiIT`) не исправлено, потому что смысл не изменился, а новое имя точнее описывает единственный оставшийся тест; правка кода потребовала бы ещё одной проверки правок.
