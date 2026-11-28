@@ -135,3 +135,20 @@
 
 П. 10 не исправлено, потому что 400 на битый заголовок переадресации Spring отдаёт до контроллера, на любом адресе, как 405 и 415, которые требование «Документация API» в описании операций не объявляет. Через шлюз такой заголовок не доходит (`removeOnly`), а прямой доступ к сервисам закрывает лаба 3.
 П. 14 не исправлено, потому что разделить сделанные коммиты можно только переписав историю ветки, а после ревью её не переписываем (`.githooks/pre-rebase`).
+
+# Схлопывание feature/lab2-reports
+
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 240 (students 5 + 219, reports 6, gateway 10), упало 0.
+
+Проверен `6fdb8bd` относительно `dev`.
+
+| № | Что лишнее | Где (файл:строка) | Что удалить или упростить |
+|---|---|---|---|
+| 1 | Список частных сетей в `trusted-proxies` остался с раунда 1, когда шлюз ещё пропускал клиентские заголовки. Теперь их снимает `removeOnly` (`GatewayApplication.java:18`), и свойство решает только, ставит ли шлюз свои заголовки. По байткоду `XForwardedRequestHeadersFilter.apply` (SCG webmvc 5.0.4): для недоверенного адреса заголовки только удаляются, для доверенного дописываются к входящим, а входящих после `removeOnly` нет. Регулярное выражение ничего не защищает, но клиент с адреса вне списка получит `Location` на внутренний адрес сервиса | `gateway/src/main/resources/application.yaml:14`–`:15`, `design.md:60`–`:61` | Свойство оставить (без него фильтр выключен), значение заменить на `.*`. Комментарий про мост Docker и фразу в design.md убрать. `clientForwardingHeadersDoNotReachService` по-прежнему ловит снятие фильтра |
+| 2 | Шлюз импортирует `.env`, хотя ничего из него не читает: `STUDENTS_URL` и `REPORTS_URL` в `.env.example` нет, `GATEWAY_PORT` действует только на публикацию в Compose | `gateway/src/main/resources/application.yaml:7`–`:8` | Удалить `spring.config.import` у шлюза |
+| 3 | `catch` с `postgres.stop()` и переупаковкой в `IllegalStateException`. Метод `@Bean` может объявить `throws Exception`, а брошенный контейнер при сбое убирает Ryuk Testcontainers | `reports/src/test/java/ru/dcaa/reports/PostgresTestConfiguration.java:29`–`:32` | Убрать `catch`, у метода объявить `throws Exception`, оставить try-with-resources |
+| 4 | Тест без подменённых заголовков полностью покрывается тестом с подменёнными: после `removeOnly` шлюз в обоих случаях обрабатывает один и тот же запрос. В нём же бессмысленная проверка `doesNotContain("evil")` | `gateway/src/test/java/ru/dcaa/gateway/GatewayRoutingTest.java:94`–`:101` | Удалить `serviceGetsGatewayAddressInForwardedHeaders`, проверку встроить прямо в `clientForwardingHeadersDoNotReachService` вместо `assertGatewayAddressIn` |
+| 5 | Временный старый путь в `CHANGELOG_DIRS` после вливания в dev станет мёртвым. Комментарий о `changesetsInDev` после вставки `insideChangelog` оказался над чужой функцией | `.claude/hooks/guard.js:24`–`:26`, `:41`–`:47` | Либо сразу сравнивать хвост после `src/main/resources/db/changelog/` в любом каталоге (нет списка, и модули следующих лаб закрыты без правки), либо записать в follow-up `tasks.md` удаление старого пути после merge. Комментарий в строках 41–42 перенести к `changesetsInDev` |
+| 6 | Блок из пяти переменных БД повторён у `students` и `reports` | `compose.yaml:29`–`:34`, `:56`–`:61` | Вынести в поле расширения (`x-db-env: &db-env`) и подключать `<<: *db-env`. Можно оставить как есть, если якоря на защите объяснять не хочется |
+| 7 | Устаревшая фраза: в Dockerfile `-Dmaven.test.skip=true`, а не `-DskipTests` (нужно, потому что тестовые ресурсы reports ссылаются на `../students`, которого нет в контексте сборки) | `design.md:99` | Заменить флаг в тексте |
+| 8 | Комментарии пересказывают код или друг друга. Про 405 у контроллера то же сказано в `design.md:82`. То, что changelog студентов подключён к тестовым ресурсам, написано в трёх местах: `reports/pom.xml:51`, `:61`–`:62` и в javadoc теста | `StudentReportController.java:11`, `ReportApiIT.java:24`–`:25` | Удалить строку про 405 и скобку «(он подключён к тестовым ресурсам в reports/pom.xml)». Комментарии в `pom.xml` оставить |
