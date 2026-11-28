@@ -74,6 +74,8 @@ curl.exe http://localhost:8080/api/students
 curl.exe http://localhost:8080/api/reports/students
 ```
 
+В Linux и macOS используйте `curl` в обеих командах.
+
 Swagger UI доступен по адресу [localhost:8081/swagger-ui.html](http://localhost:8081/swagger-ui.html).
 Проверка готовности сервиса студентов доступна по адресу [localhost:8081/actuator/health](http://localhost:8081/actuator/health).
 

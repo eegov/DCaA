@@ -84,6 +84,8 @@ class ReportApiIT {
                 .content("{\"recordBookNumber\": \"300\"}"));
 
         assertThat(result).hasStatus(HttpStatus.METHOD_NOT_ALLOWED);
+        assertThat(result).headers().hasValue("Content-Type", MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        assertThat(result).bodyJson().extractingPath("$.status").isEqualTo(405);
         assertThat(jdbc.queryForList("SELECT * FROM students ORDER BY id")).isEqualTo(before);
     }
 

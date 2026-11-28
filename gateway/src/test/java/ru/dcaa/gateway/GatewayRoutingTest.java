@@ -18,8 +18,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.mock.web.MockFilterChain;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * Сценарии api-gateway на заглушках сервисов (HttpServer из JDK, без Docker): шлюз передаёт запрос как есть
@@ -98,6 +102,23 @@ class GatewayRoutingTest {
         send("POST", "/api/students", "{}");
 
         assertThat(STUDENTS.received.get().forwardedHost()).isEqualTo("localhost:" + port);
+    }
+
+    @Test
+    void forwardingHeadersAreRemovedAtTheGatewayBoundary() throws Exception {
+        var request = new MockHttpServletRequest("GET", "/api/students");
+        request.addHeader("Forwarded", "proto=http;host=localhost");
+        request.addHeader("X-Forwarded-Host", "localhost");
+        request.addHeader("Accept", "application/json");
+        var chain = new MockFilterChain();
+
+        new GatewayApplication().removeClientForwardingHeaders().getFilter()
+                .doFilter(request, new MockHttpServletResponse(), chain);
+
+        var filtered = (HttpServletRequest) chain.getRequest();
+        assertThat(filtered.getHeader("Forwarded")).isNull();
+        assertThat(filtered.getHeader("X-Forwarded-Host")).isNull();
+        assertThat(filtered.getHeader("Accept")).isEqualTo("application/json");
     }
 
     @ParameterizedTest

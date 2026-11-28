@@ -8,7 +8,7 @@
 
 ## 2. Сервис отчётов
 
-- [x] 2.1 Модуль `reports` (webmvc, jdbc, postgresql; `spring-boot-starter-liquibase` и Testcontainers в scope test, test resource `../students/src/main/resources` с include `db/**` плюс `src/test/resources`), `server.port: 8082`, тот же `.env` и datasource, что у `students`, без Liquibase в runtime; `./mvnw -pl reports -am compile` проходит, `mvn dependency:tree -pl reports` не показывает Liquibase в scope compile или runtime
+- [x] 2.1 Модуль `reports` (webmvc, jdbc, postgresql; `liquibase-core` и Testcontainers в scope test, test resource `../students/src/main/resources` с include `db/**` плюс `src/test/resources`), `server.port: 8082`, тот же `.env` и datasource, что у `students`, без Liquibase в runtime; `./mvnw -pl reports -am compile` проходит, `mvn dependency:tree -pl reports` не показывает Liquibase в scope compile или runtime
 - [x] 2.2 `GET /api/reports/students` на `JdbcClient`: все студенты по `id` со всеми полями; `ReportApiIT` на `postgres:18.7` (тот же тег, что в `compose.yaml` и тестах students) и на схеме из changelog студентов покрывает сценарии «Отчёт по студентам» (активные и отчисленные, порядок, поля), «Пустая БД», «Старт сервиса отчётов» (в схеме только `students` и таблицы Liquibase), «Изменяющий запрос» (405, записи не изменились)
 - [x] 2.3 Сценарий «Изменения видны сразу»: ручная проверка на запущенных `students` и `reports`: после приёма и отчисления через сервис студентов отчёт без перезапуска показывает новую запись со статусом `EXPELLED`; Newman на контейнерном стеке подтвердил оба состояния: отчёт сразу показал новую запись как `ACTIVE`, после отчисления как `EXPELLED`
 
@@ -23,7 +23,7 @@
 - [x] 4.1 `students` на `server.port: 8081`; `Dockerfile` с `ARG MODULE`, кешем зависимостей, прежними точными тегами и curl, без `EXPOSE 8080`; `compose.yaml`: `students`, `reports`, `gateway` в профиле `app` и сети `students`, публикация 8080, 8081, 8082 на `127.0.0.1`, healthcheck `students` на `http://localhost:8081/actuator/health`, `reports` и `gateway` ждут `students: service_healthy`, `gateway` ждёт ещё `reports: service_started`; `.env.example` с `GATEWAY_PORT`, `STUDENTS_PORT`, `REPORTS_PORT` вместо `APP_PORT`; проверено на Windows 11: `docker compose --profile app up -d --build --wait` завершается с кодом 0, `ps` показывает `students` и `db` в `healthy`, шлюз на 8080 отвечает на `GET /api/students` и `GET /api/reports/students`, сервисы напрямую на 8081 и 8082, Swagger и `/actuator/health` на 8081; после `docker compose stop db` не позже чем через 60 с `students` в `unhealthy`. Проверено на отдельном Compose-проекте с портами хоста 18080, 18081, 18082. После остановки БД состояние сменилось через 24,1 с
 - [x] 4.2 Миграция на существующем volume лабы 1: сервис студентов стартует, `SELECT id, filename FROM databasechangelog` показывает одну строку 001 с прежним `filename`, данные на месте. На отдельном volume, инициализированном образом лабы 1, проверены одна строка `001-create-students`, тот же checksum и доступность созданной в лабе 1 записи через оба маршрута
 - [x] 4.3 Локальный режим на Windows 11: `docker compose up -d db`, `.\mvnw.cmd -pl students spring-boot:run`, так же `reports` и `gateway` в отдельных терминалах; все три читают корневой `.env`, шлюз на 8080 отвечает на оба пути. При проверке порт шлюза задан через `SERVER_PORT=18090`, поскольку 8080 занят работающей лабой 1. Оба маршрута дали 200
-- [ ] 4.4 Postman-коллекция `docs/postman/dcaa.postman_collection.json` (v2.1, переменные `gateway`, `students`, `reports`): запросы через шлюз и напрямую по design.md, тест Postman на приём через шлюз проверяет `Location` с адресом шлюза; проверено: коллекция импортирована в Postman, Collection Runner на контейнерном запуске проходит все тесты. Newman 6.2.2 выполнил 8 запросов и 15 проверок с 0 ошибок. Проверка через настольный Collection Runner остаётся открытой
+- [x] 4.4 Postman-коллекция `docs/postman/dcaa.postman_collection.json` (v2.1, переменные `gateway`, `students`, `reports`): запросы через шлюз и напрямую по design.md, тест Postman на приём через шлюз проверяет `Location` с адресом шлюза; проверено: коллекция импортирована в Postman, Collection Runner на контейнерном запуске проходит все тесты. На отдельном Compose-проекте с портами 18080, 18081, 18082 запущены 8 запросов. Настольный Collection Runner и Newman 6.2.2 показали по 15 успешных проверок, ошибок нет
 - [x] 4.5 README: три сервиса и порты, отчёт в таблице операций, оба режима запуска с командами для PowerShell, Swagger и `/actuator/health` на 8081, путь changelog `students/src/...`, раздел про Postman; проверено командами из README на Windows 11
 
 ## 5. Проверка
@@ -31,6 +31,13 @@
 - [x] 5.1 `./mvnw verify` в корне проходит на Windows 11 с Docker Desktop: тесты всех трёх модулей
 - [ ] 5.2 Ревью в чистом контексте (скилл `code-review`): последний раунд без blocker и major, проход «схлопывания» проведён, отчёт `docs/reviews/feature-lab2-reports.md`
 - [ ] 5.3 После исправлений по ревью `./mvnw verify` проходит
+
+## Исправления по ревью, раунд 1
+
+- [x] Фильтр на входе шлюза удаляет клиентские заголовки переадресации перед маршрутизацией (п. 10).
+- [x] Тесты отчётов запускают сервис на готовой схеме и проверяют `ProblemDetail` для 405 (п. 2).
+- [x] README указывает команду `curl` для Linux и macOS (п. 11).
+- [x] В `AGENTS.md` названы уже добавленные сервисы (п. 12).
 
 ## Workflow follow-up
 

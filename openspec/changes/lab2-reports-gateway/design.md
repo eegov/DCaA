@@ -58,7 +58,9 @@
   `spring.cloud.gateway.server.webmvc.trusted-proxies` (регулярное выражение); в приложении к документации то же
   свойство названо `spring.cloud.gateway.mvc.trusted-proxies` со значением по умолчанию `true`, документация
   противоречит сама себе, поэтому свойство задаётся явно, а результат проверяет тест. Значение покрывает loopback
-  и частные адреса (запрос из Postman в контейнер приходит с адреса моста Docker). Сервис студентов доверяет
+  и частные адреса (запрос из Postman в контейнер приходит с адреса моста Docker). На входе шлюза
+  `ForwardedHeaderFilter` в режиме `removeOnly` удаляет присланные клиентом заголовки переадресации.
+  Spring Cloud Gateway строит свои заголовки по запросу, который принял шлюз. Сервис студентов доверяет
   `X-Forwarded-*` от любого клиента: при прямом доступе клиент может подменить хост в `Location` только себе же,
   для лабы это приемлемо, а прямой доступ закрывает лаба 3.
   Альтернатива: записать в рамки, что `Location` указывает на сам сервис. Отклонена: на проверке через Postman
@@ -80,11 +82,11 @@
 - **Только чтение.** Контроллер отчётов объявляет только `GET`, остальные методы Spring MVC отклоняет кодом 405.
   Формат ошибок у сервиса отчётов стандартный ProblemDetail Spring (`spring.mvc.problemdetails.enabled: true`),
   без своего обработчика.
-- **Тест сервиса отчётов на схеме из changelog студентов.** `ReportApiIT` поднимает PostgreSQL через Testcontainers
-  и применяет Liquibase в тестовом контексте. В Spring Boot 4 автоконфигурация Liquibase вынесена в отдельный модуль,
-  поэтому в scope `test` подключается `spring-boot-starter-liquibase`, как в `students`, а не голый `liquibase-core`.
+- **Тест сервиса отчётов на схеме из changelog студентов.** Тестовая конфигурация поднимает PostgreSQL через
+  Testcontainers и применяет миграции через `liquibase-core` до запуска контекста `reports`.
+  `ReportApiIT` получает БД с готовой схемой. Зависимость от Liquibase действует только в scope `test`.
   Test resource: каталог `../students/src/main/resources` с include `db/**`, так changelog попадает в classpath
-  по пути `db/changelog/db.changelog-master.yaml`, где его ищет Boot. Объявление `testResources` заменяет
+  по пути `db/changelog/db.changelog-master.yaml`. Объявление `testResources` заменяет
   значение по умолчанию, поэтому `src/test/resources` перечисляется в нём тоже. Тест идёт на той же схеме,
   что в проде, и падает при переименовании столбца в сервисе студентов. Данные тест вставляет SQL-ом в `students`.
 - **Тест шлюза без Docker.** `GatewayRoutingTest` поднимает две заглушки на `com.sun.net.httpserver.HttpServer`
