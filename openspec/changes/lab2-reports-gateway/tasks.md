@@ -57,6 +57,10 @@
 - [x] `guard.js` узнаёт влитый changeset по пути внутри `src/main/resources/db/changelog/` любого модуля (п. 5).
 - [x] `design.md`: значение `trusted-proxies` и флаг сборки в Dockerfile (п. 1, 7).
 
+## Документация
+
+- [x] `AGENTS.md` и таблица обвязки в `docs/harness.md` называют OpenSpec нашим выбором, а не требованием курса.
+
 ## Workflow follow-up
 
 - Архивировать изменение (`/openspec-archive-change`) после ревью.
