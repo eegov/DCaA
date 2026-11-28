@@ -39,6 +39,13 @@
 - [x] README указывает команду `curl` для Linux и macOS (п. 11).
 - [x] В `AGENTS.md` названы уже добавленные сервисы (п. 12).
 
+## Исправления по ревью, раунд 2
+
+- [x] `GatewayRoutingTest` отправляет через шлюз подменённые `Forwarded` и `X-Forwarded-Host`; заглушка записывает оба заголовка, тест проверяет в обоих адрес шлюза; тест изолированного фильтра убран (п. 2).
+- [x] `StudentApiIT` отправляет `Forwarded` вместе с `X-Forwarded-Host`, как шлюз, и проверяет `Location` на адрес шлюза (п. 2).
+- [x] Из `reports/pom.xml` убран несуществующий test resource `src/test/resources` (п. 6).
+- [x] Комментарии в `reports/pom.xml` и `PostgresTestConfiguration` описывают, кто и когда применяет changelog (п. 12).
+
 ## Workflow follow-up
 
 - Архивировать изменение (`/openspec-archive-change`) после ревью.

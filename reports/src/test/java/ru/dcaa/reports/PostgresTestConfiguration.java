@@ -21,7 +21,7 @@ public class PostgresTestConfiguration {
     PostgreSQLContainer postgres() {
         var postgres = new PostgreSQLContainer("postgres:18.7");
         postgres.start();
-        // Подготовка схемы происходит до запуска Spring-контекста reports.
+        // Схема готова раньше, чем контекст создаст DataSource: сервис отчётов стартует на ней, как в Compose.
         try (var resources = new ClassLoaderResourceAccessor();
              var migration = new Liquibase("db/changelog/db.changelog-master.yaml", resources,
                      new JdbcConnection(postgres.createConnection("")))) {

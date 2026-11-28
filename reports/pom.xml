@@ -58,12 +58,9 @@
 
   <build>
     <finalName>reports</finalName>
-    <!-- testResources заменяет значение по умолчанию, поэтому src/test/resources перечислен явно.
-         Changelog сервиса студентов попадает в classpath тестов по пути db/changelog/..., где его ищет Spring Boot -->
+    <!-- Changelog сервиса студентов попадает в classpath тестов по пути db/changelog/...,
+         откуда его применяет PostgresTestConfiguration. Своих тестовых ресурсов у модуля нет -->
     <testResources>
-      <testResource>
-        <directory>src/test/resources</directory>
-      </testResource>
       <testResource>
         <directory>../students/src/main/resources</directory>
         <includes>

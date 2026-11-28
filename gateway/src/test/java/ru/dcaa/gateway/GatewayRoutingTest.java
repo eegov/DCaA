@@ -18,16 +18,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.mock.web.MockFilterChain;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * Сценарии api-gateway на заглушках сервисов (HttpServer из JDK, без Docker): шлюз передаёт запрос как есть
- * и возвращает ответ сервиса как есть. Что сервис студентов строит Location из X-Forwarded-*, проверяет StudentApiIT.
+ * и возвращает ответ сервиса как есть. Что сервис студентов строит Location из заголовков переадресации, проверяет StudentApiIT.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GatewayRoutingTest {
@@ -101,24 +97,23 @@ class GatewayRoutingTest {
 
         send("POST", "/api/students", "{}");
 
-        assertThat(STUDENTS.received.get().forwardedHost()).isEqualTo("localhost:" + port);
+        assertGatewayAddressIn(STUDENTS.received.get());
     }
 
+    /** Клиент присылает свои заголовки переадресации: до сервиса доходит только адрес шлюза. */
     @Test
-    void forwardingHeadersAreRemovedAtTheGatewayBoundary() throws Exception {
-        var request = new MockHttpServletRequest("GET", "/api/students");
-        request.addHeader("Forwarded", "proto=http;host=localhost");
-        request.addHeader("X-Forwarded-Host", "localhost");
-        request.addHeader("Accept", "application/json");
-        var chain = new MockFilterChain();
+    void clientForwardingHeadersDoNotReachService() throws Exception {
+        STUDENTS.respond(201, "application/json", "{}");
 
-        new GatewayApplication().removeClientForwardingHeaders().getFilter()
-                .doFilter(request, new MockHttpServletResponse(), chain);
+        send("POST", "/api/students", "{}",
+                "Forwarded", "proto=https;host=evil.example", "X-Forwarded-Host", "evil.example");
 
-        var filtered = (HttpServletRequest) chain.getRequest();
-        assertThat(filtered.getHeader("Forwarded")).isNull();
-        assertThat(filtered.getHeader("X-Forwarded-Host")).isNull();
-        assertThat(filtered.getHeader("Accept")).isEqualTo("application/json");
+        assertGatewayAddressIn(STUDENTS.received.get());
+    }
+
+    private void assertGatewayAddressIn(Received received) {
+        assertThat(received.forwardedHost()).isEqualTo("localhost:" + port);
+        assertThat(received.forwarded()).contains("host=\"localhost:" + port + "\"").doesNotContain("evil");
     }
 
     @ParameterizedTest
@@ -141,8 +136,11 @@ class GatewayRoutingTest {
         assertThat(REPORTS.received.get()).isNull();
     }
 
-    private HttpResponse<String> send(String method, String path, String body) throws Exception {
+    private HttpResponse<String> send(String method, String path, String body, String... headers) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+        if (headers.length > 0) {
+            request.headers(headers);
+        }
         if (body == null) {
             request.method(method, HttpRequest.BodyPublishers.noBody());
         } else {
@@ -152,7 +150,8 @@ class GatewayRoutingTest {
         return CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
-    record Received(String method, String pathAndQuery, String body, String forwardedHost) {
+    /** forwarded: все значения заголовка Forwarded через запятую, null если заголовка нет. */
+    record Received(String method, String pathAndQuery, String body, String forwardedHost, String forwarded) {
     }
 
     /** Заглушка сервиса: запоминает последний запрос и отвечает заданными статусом, типом и телом. */
@@ -175,7 +174,9 @@ class GatewayRoutingTest {
                 String pathAndQuery = uri.getRawQuery() == null ? uri.getRawPath() : uri.getRawPath() + "?" + uri.getRawQuery();
                 received.set(new Received(exchange.getRequestMethod(), pathAndQuery,
                         new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
-                        exchange.getRequestHeaders().getFirst("X-Forwarded-Host")));
+                        exchange.getRequestHeaders().getFirst("X-Forwarded-Host"),
+                        exchange.getRequestHeaders().containsKey("Forwarded")
+                                ? String.join(",", exchange.getRequestHeaders().get("Forwarded")) : null));
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().set("Content-Type", contentType);
                 exchange.sendResponseHeaders(status, bytes.length);

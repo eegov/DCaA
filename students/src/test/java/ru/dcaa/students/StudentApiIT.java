@@ -86,9 +86,11 @@ class StudentApiIT {
                 .containsEntry("status", "ACTIVE");
     }
 
+    /** Шлюз передаёт оба заголовка, а Spring берёт Forwarded, если он есть. GatewayRoutingTest проверяет, что шлюз их ставит. */
     @Test
     void admitThroughGatewayUsesGatewayAddressInLocation() {
         assertThat(mvc.post().uri("/api/students")
+                .header("Forwarded", "proto=http;host=\"localhost:8080\";for=\"127.0.0.1:50000\"")
                 .header("X-Forwarded-Host", "localhost:8080")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(admitJson("100")))
