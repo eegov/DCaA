@@ -98,6 +98,9 @@ docker compose exec db psql -U students -d students -f /tmp/seed.sql
 ```
 Удалить их: `DELETE FROM students WHERE record_book_number LIKE 'SEED-%';` внутри psql.
 
+Список `GET /api/students` отдаётся без страниц. Сколько он отвечает на 100-1 000 000 студентов и до какого
+объёма это приемлемо: [docs/perf.md](docs/perf.md).
+
 ## Тесты
 
 ```powershell
