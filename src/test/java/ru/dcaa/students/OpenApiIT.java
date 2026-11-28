@@ -17,6 +17,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.JsonNode;
@@ -46,6 +47,9 @@ class OpenApiIT {
     MockMvcTester mvc;
 
     JsonNode apiDocs;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @BeforeEach
     void readApiDocs() {
@@ -105,14 +109,45 @@ class OpenApiIT {
     /** Документ сверяется с ответом сервиса: каждое поле тела ошибки проверки полей объявлено в схеме. */
     @Test
     void problemSchemaDeclaresEveryFieldOfInvalidFieldsResponse() {
-        MvcTestResult result = mvc.post().uri("/api/students")
-                .contentType(MediaType.APPLICATION_JSON).content("{\"lastName\": \" \"}").exchange();
-        JsonNode body = json(result);
+        MvcTestResult result = admit("{\"lastName\": \" \"}");
 
         assertThat(result).hasStatus(HttpStatus.BAD_REQUEST);
-        assertThat(body.propertyNames()).contains("errors");
+        assertThat(json(result).propertyNames()).contains("errors");
+        assertEveryFieldDeclaredInProblemSchema(result);
+    }
+
+    @Test
+    void problemSchemaDeclaresEveryFieldOfNotFoundResponse() {
+        MvcTestResult result = mvc.get().uri("/api/students/{id}", 999).exchange();
+
+        assertThat(result).hasStatus(HttpStatus.NOT_FOUND);
+        assertEveryFieldDeclaredInProblemSchema(result);
+    }
+
+    @Test
+    void problemSchemaDeclaresEveryFieldOfConflictResponse() {
+        // Тот же контекст и ту же БД использует StudentApiIT: после него номер «100» может быть уже занят.
+        jdbc.execute("TRUNCATE students RESTART IDENTITY");
+        String student = """
+                {"recordBookNumber": "100", "lastName": "Иванов", "firstName": "Иван",
+                 "groupName": "ПИбд-41", "course": 4}
+                """;
+        assertThat(admit(student)).hasStatus(HttpStatus.CREATED);
+
+        MvcTestResult result = admit(student);
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertEveryFieldDeclaredInProblemSchema(result);
+    }
+
+    /** Каждое поле верхнего уровня реального тела ошибки объявлено в схеме ProblemDetail документа. */
+    private void assertEveryFieldDeclaredInProblemSchema(MvcTestResult result) {
         assertThat(apiDocs.at("/components/schemas/ProblemDetail/properties").propertyNames())
-                .containsAll(body.propertyNames());
+                .containsAll(json(result).propertyNames());
+    }
+
+    private MvcTestResult admit(String json) {
+        return mvc.post().uri("/api/students").contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 
     private static JsonNode json(MvcTestResult result) {
