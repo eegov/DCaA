@@ -1,0 +1,25 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway
+  config:
+    import: optional:file:.env[.properties]
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          # Без этого свойства фильтр X-Forwarded выключен, и сервис студентов строил бы Location на свой адрес.
+          # Доверяем loopback и частным сетям: в контейнер запрос с хоста приходит с адреса моста Docker.
+          trusted-proxies: 127\.0\.0\.1|0:0:0:0:0:0:0:1|10\..*|172\.(1[6-9]|2\d|3[01])\..*|192\.168\..*
+          # Путь передаётся без изменений. Путь без маршрута обрабатывает сам Spring MVC и отвечает 404.
+          routes:
+            - id: students
+              uri: ${STUDENTS_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/students,/api/students/**
+            - id: reports
+              uri: ${REPORTS_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/reports/**

@@ -21,6 +21,7 @@
   <modules>
     <module>students</module>
     <module>reports</module>
+    <module>gateway</module>
   </modules>
 
   <properties>

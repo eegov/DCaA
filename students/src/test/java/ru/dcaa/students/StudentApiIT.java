@@ -86,6 +86,16 @@ class StudentApiIT {
                 .containsEntry("status", "ACTIVE");
     }
 
+    @Test
+    void admitThroughGatewayUsesGatewayAddressInLocation() {
+        assertThat(mvc.post().uri("/api/students")
+                .header("X-Forwarded-Host", "localhost:8080")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(admitJson("100")))
+                .hasStatus(HttpStatus.CREATED)
+                .headers().hasValue("Location", "http://localhost:8080/api/students/1");
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {1, 6})
     void admitAcceptsBoundaryCourseAndLongestValues(int course) {

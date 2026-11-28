@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "DCaA. Лабораторная 2",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gateway",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "students",
+      "value": "http://localhost:8081",
+      "type": "string"
+    },
+    {
+      "key": "reports",
+      "value": "http://localhost:8082",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Через шлюз",
+      "item": [
+        {
+          "name": "Принять студента",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gateway}}/api/students",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recordBookNumber\": \"{{recordBookNumber}}\",\n  \"lastName\": \"Иванов\",\n  \"firstName\": \"Иван\",\n  \"middleName\": \"Иванович\",\n  \"groupName\": \"ПИбд-41\",\n  \"course\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.unset(\"studentId\");",
+                  "pm.collectionVariables.set(\"recordBookNumber\", \"PM-\" + pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g, \"\").slice(0, 17));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Location ведёт через шлюз к новой записи\", () => {\n    const student = pm.response.json();\n    pm.expect(student.id).to.be.a(\"number\");\n    pm.expect(student.status).to.eql(\"ACTIVE\");\n    pm.expect(pm.response.headers.get(\"Location\")).to.eql(pm.variables.get(\"gateway\") + \"/api/students/\" + student.id);\n    pm.collectionVariables.set(\"studentId\", student.id);\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Список студентов",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/students"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"В списке есть студент со статусом ACTIVE\", () => {\n    const students = pm.response.json();\n    pm.expect(students).to.be.an(\"array\");\n    const student = students.find(row => String(row.id) === String(pm.variables.get(\"studentId\")));\n    pm.expect(student).to.include({ status: \"ACTIVE\", recordBookNumber: pm.variables.get(\"recordBookNumber\") });\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Отчёт после приёма",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reports/students"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"В списке есть студент со статусом ACTIVE\", () => {\n    const students = pm.response.json();\n    pm.expect(students).to.be.an(\"array\");\n    const student = students.find(row => String(row.id) === String(pm.variables.get(\"studentId\")));\n    pm.expect(student).to.include({ status: \"ACTIVE\", recordBookNumber: pm.variables.get(\"recordBookNumber\") });\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Отчислить студента",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{gateway}}/api/students/{{studentId}}/expel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Студент отчислен\", () => pm.expect(pm.response.json().status).to.eql(\"EXPELLED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Отчёт после отчисления",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/reports/students"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"В списке есть студент со статусом EXPELLED\", () => {\n    const students = pm.response.json();\n    pm.expect(students).to.be.an(\"array\");\n    const student = students.find(row => String(row.id) === String(pm.variables.get(\"studentId\")));\n    pm.expect(student).to.include({ status: \"EXPELLED\", recordBookNumber: pm.variables.get(\"recordBookNumber\") });\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Неизвестный маршрут",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gateway}}/api/unknown"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Напрямую",
+      "item": [
+        {
+          "name": "Список студентов",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{students}}/api/students"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"В списке есть студент со статусом EXPELLED\", () => {\n    const students = pm.response.json();\n    pm.expect(students).to.be.an(\"array\");\n    const student = students.find(row => String(row.id) === String(pm.variables.get(\"studentId\")));\n    pm.expect(student).to.include({ status: \"EXPELLED\", recordBookNumber: pm.variables.get(\"recordBookNumber\") });\n});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Отчёт",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{reports}}/api/reports/students"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"В списке есть студент со статусом EXPELLED\", () => {\n    const students = pm.response.json();\n    pm.expect(students).to.be.an(\"array\");\n    const student = students.find(row => String(row.id) === String(pm.variables.get(\"studentId\")));\n    pm.expect(student).to.include({ status: \"EXPELLED\", recordBookNumber: pm.variables.get(\"recordBookNumber\") });\n});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
