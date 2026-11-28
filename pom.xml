@@ -10,80 +10,38 @@
     <relativePath/>
   </parent>
 
+  <!-- Агрегатор: один ./mvnw verify в корне собирает и тестирует все сервисы системы -->
   <groupId>ru.dcaa</groupId>
-  <artifactId>students</artifactId>
+  <artifactId>dcaa</artifactId>
   <version>0.1.0</version>
-  <name>students</name>
-  <description>Основной сервис учёта студентов</description>
+  <packaging>pom</packaging>
+  <name>dcaa</name>
+  <description>Учёт студентов: сервис студентов, сервис отчётов и шлюз</description>
+
+  <modules>
+    <module>students</module>
+  </modules>
 
   <properties>
     <java.version>25</java.version>
-    <springdoc.version>3.2.0</springdoc.version>
     <!-- Пустое значение для @{argLine} у surefire и failsafe: без него форк JVM получит строку "@{argLine}" и упадёт -->
     <argLine/>
   </properties>
 
-  <dependencies>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-webmvc</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-data-jpa</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-validation</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-liquibase</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-actuator</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>org.springdoc</groupId>
-      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-      <version>${springdoc.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>org.postgresql</groupId>
-      <artifactId>postgresql</artifactId>
-      <scope>runtime</scope>
-    </dependency>
-
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-starter-webmvc-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.springframework.boot</groupId>
-      <artifactId>spring-boot-testcontainers</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.testcontainers</groupId>
-      <artifactId>testcontainers-postgresql</artifactId>
-      <scope>test</scope>
-    </dependency>
-  </dependencies>
-
   <build>
-    <finalName>students</finalName>
+    <pluginManagement>
+      <plugins>
+        <!-- spring-boot:run запускает модуль из корня репозитория: все сервисы читают один .env -->
+        <plugin>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-maven-plugin</artifactId>
+          <configuration>
+            <workingDirectory>${maven.multiModuleProjectDirectory}</workingDirectory>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
     <plugins>
-      <plugin>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-maven-plugin</artifactId>
-      </plugin>
       <!-- Понятная ошибка вместо "release version 25 not supported", если Maven запущен на старом JDK -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

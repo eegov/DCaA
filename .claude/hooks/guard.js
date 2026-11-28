@@ -21,7 +21,9 @@ function gitRoot(dir) {
   }
 }
 const projectDir = process.env.CLAUDE_PROJECT_DIR || gitRoot(call.cwd);
-const CHANGELOG_DIR = 'src/main/resources/db/changelog/';
+// Лаба 2 перенесла код в students/src/. Пока перенос не влит в dev, влитый 001 лежит в dev по старому пути,
+// поэтому changeset сравниваются по пути внутри каталога changelog, а dev просматривается по обоим путям.
+const CHANGELOG_DIRS = ['src/main/resources/db/changelog/', 'students/src/main/resources/db/changelog/'];
 const CHANGELOG_MASTER = 'db.changelog-master.yaml';
 const FOR_CODEX = process.argv.includes('--codex');
 
@@ -38,9 +40,15 @@ function deny(reason) {
 
 // Changeset-файлы, которые уже есть в dev: Liquibase хранит checksum каждого применённого changeset,
 // после правки приложение не стартует с ValidationFailedException на любой БД, где миграция уже прошла.
+// Путь файла внутри каталога changelog или null, если файл не в changelog.
+function insideChangelog(file) {
+  const dir = CHANGELOG_DIRS.find((d) => file.startsWith(d));
+  return dir ? file.slice(dir.length) : null;
+}
+
 function changesetsInDev() {
   try {
-    return execFileSync('git', ['ls-tree', '-r', '--name-only', 'dev', '--', CHANGELOG_DIR],
+    return execFileSync('git', ['ls-tree', '-r', '--name-only', 'dev', '--', ...CHANGELOG_DIRS],
       { cwd: projectDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
       .split('\n').filter((f) => f && !f.endsWith(CHANGELOG_MASTER));
   } catch {
@@ -234,7 +242,8 @@ for (const file of files.map(realPath)) {
     deny('в .env лежат локальные пароли, агент их не меняет. Пример значений в .env.example');
   }
   // Changeset, который уже есть в ветке dev, менять нельзя.
-  const merged = relative.startsWith(CHANGELOG_DIR) && changesetsInDev().find((f) => normalize(f) === relative);
+  const name = insideChangelog(relative);
+  const merged = name && changesetsInDev().find((f) => insideChangelog(normalize(f)) === name);
   if (merged) {
     deny(`${merged} уже влит в dev и мог быть применён. Создай новый changeset по образцу 001 и подключи его в db.changelog-master.yaml`);
   }
