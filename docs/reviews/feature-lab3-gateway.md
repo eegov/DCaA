@@ -84,3 +84,17 @@
 Решения по раунду 2:
 - п. 12 исправлено: комментарий у `isStudent` говорит, что запись без курса Jackson не разбирает сам; README называет адрес сервиса отчётов только для контейнеров.
 - п. 14 не исправлено, потому что разбивка коммитов потребовала бы переписать историю ветки, а rebase в проекте запрещён (`.githooks/pre-rebase`).
+
+# Схлопывание feature/lab3-gateway
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 259 (students 6 unit + 235 IT, reports 7, gateway 11), упало 0.
+
+| № | Что лишнее | Где (файл:строка) | Что удалить или упростить |
+|---|---|---|---|
+| 1 | Лишнее условие `exception instanceof ResourceAccessException`: `isReadTimeout` и так обходит цепочку причин, а `HttpTimeoutException` от `JdkClientHttpRequest$TimeoutHandler` приходит только из ожидания ответа, которое RestTemplate всегда заворачивает в `ResourceAccessException` (проверено чтением байткода spring-web 7.0.10) | `students/src/main/java/ru/dcaa/students/error/ApiExceptionHandler.java:128` | Оставить `if (isReadTimeout(exception))`, удалить импорт `ResourceAccessException` (`:18`) |
+| 2 | `student.course() > 0` противоречит своему javadoc «все поля, которые в таблице NOT NULL»: `int` не бывает `null`, это частичная проверка диапазона (курс 7 проходит), ни один тест её не задевает (`[{"course":3}]` в `StudentReportIT.java:136` отсекается по другим полям) | `students/src/main/java/ru/dcaa/students/student/StudentReportController.java:51`, `:55` | Удалить `&& student.course() > 0`; в javadoc оставить причину, почему курса нет в списке: «запись без курса Jackson не разбирает сам» |
+| 3 | Устаревшее после раунда 1 утверждение: «Логики, кроме вызова, нет», а в контроллере появилась проверка полей `isStudent`; абзац о разборе в `StudentResponse` говорит, что всё проверяют строгие конвертеры | `openspec/changes/lab3-gateway/design.md:106`, `:97`–`:100` | Заменить на одну фразу: кроме вызова контроллер проверяет NOT NULL поля каждой записи, потому что `null`, `[null]` и запись без полей Jackson разбирает без ошибки |
+| 4 | Двойная проверка адреса: `doesNotContain(reportsUrl)` поглощается `doesNotContain(":" + port)`, адрес всегда содержит `:порт` | `students/src/test/java/ru/dcaa/students/StudentReportIT.java:184` | Удалить `.doesNotContain(reportsUrl)` |
+| 5 | Два одинаковых теста «404 и запрос не дошёл до заглушки», отличаются только путём | `gateway/src/test/java/ru/dcaa/gateway/GatewayRoutingTest.java:82`–`:87` и `:131`–`:135` | Один `@ParameterizedTest` с `@ValueSource(strings = {"/api/unknown", "/api/reports/students"})`; заодно `stopStubs`/`resetStubs` (`:49`, `:54`) назвать в единственном числе, заглушка одна |
+| 6 | Один и тот же комментарий дважды: про списки и одного студента | `students/src/test/java/ru/dcaa/students/OpenApiIT.java:50` и `:84` | Оставить javadoc у метода `:84`, у константы `LISTS` удалить |
+| 7 | README дважды пересказывает цепочку «сервис студентов берёт список у сервиса отчётов»: во вступлении и в абзаце о БД | `README.md:4`–`:5` и `:32` | Во вступлении оставить «В лабораторной 3 сервис отчётов закрыт снаружи», остальное есть в `:32` |
+| 8 | Факт «порт сервиса отчётов наружу закрыт» записан в Compose двумя комментариями | `compose.yaml:35` и `:63` | Удалить комментарий в `:35`, оставить `:63` на месте, где был `ports` |
