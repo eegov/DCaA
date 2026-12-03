@@ -76,6 +76,10 @@ curl.exe http://localhost:8080/api/reports/students
 
 В Linux и macOS используйте `curl` в обеих командах.
 
+Заголовок `Location` в ответах через шлюз строится по переменной окружения `GATEWAY_PUBLIC_URL`
+(по умолчанию `http://localhost:8080`, в Compose `http://localhost:<GATEWAY_PORT>`), а не по заголовку `Host` запроса.
+Клиент с другой машины получит ссылку на `localhost`, пока в переменной не указан адрес, по которому он обращается к шлюзу.
+
 Swagger UI доступен по адресу [localhost:8081/swagger-ui.html](http://localhost:8081/swagger-ui.html).
 Проверка готовности сервиса студентов доступна по адресу [localhost:8081/actuator/health](http://localhost:8081/actuator/health).
 
