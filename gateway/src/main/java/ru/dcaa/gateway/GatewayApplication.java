@@ -1,5 +1,7 @@
 package ru.dcaa.gateway;
 
+import java.net.URI;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -21,5 +23,10 @@ public class GatewayApplication {
         var registration = new FilterRegistrationBean<>(filter);
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         return registration;
+    }
+
+    @Bean
+    PublicAddressFilter usePublicAddress(@Value("${gateway.public-url}") URI publicUrl) {
+        return new PublicAddressFilter(publicUrl);
     }
 }
