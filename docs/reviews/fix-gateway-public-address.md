@@ -54,3 +54,16 @@
 - п. 7 исправлено: комментарий удалён.
 - После правок `./mvnw verify` → BUILD SUCCESS, тестов 241 (students 5 + 219, reports 7, gateway 10), упало 0. С отключённым бином `PublicAddressFilter` падают оба теста про адрес.
 - Раздела «Исправления по ревью» в `tasks.md` нет: активного изменения OpenSpec у ветки нет, она чинит код под действующее требование api-gateway «Ссылки в ответах ведут на шлюз».
+
+# Проверка правок fix/gateway-public-address
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 241 (students 5 + 219, reports 7, gateway 10), упало 0.
+
+Проверен `git diff 0f2d00c..HEAD` (один коммит `8232477`). Мутации на копиях `git archive HEAD` в scratchpad, каждая прогнана `./mvnw -pl gateway -am test -Dtest=GatewayRoutingTest`: (M1) без `@Bean` у `usePublicAddress`: падают оба теста про адрес на `GatewayRoutingTest.java:122`; (M2) без `@Bean` у `removeClientForwardingHeaders`: падает `serviceGetsGatewayAddressInsteadOfClientForwardingHeaders` (NPE в тесте: шлюз отвечает 500 с `NullPointerException ... "this.text" is null` и до заглушки запрос не доходит); (M3) без `getRequestURL` в обёртке: падают оба теста про адрес на `:122`.
+
+| № | Вопрос | Ответ | Доказательство | Важность |
+|---|---|---|---|---|
+| 1 | Каждое «исправлено» из решений сделано так, как записано? | ДА | п. 1: `getHeaders` и импорты `Collections`, `Enumeration` удалены (`PublicAddressFilter.java`, обёртка `:31`–`:47` содержит только `getRequestURL` и `getHeader`). п. 2: `GatewayApplication.java:28`–`:31` обычный `@Bean PublicAddressFilter`; импорты `FilterRegistrationBean` и `Ordered` остались, их использует `removeClientForwardingHeaders` (`:20`–`:25`). п. 3: `private final class PublicAddressRequest` без поля и второго параметра (`PublicAddressFilter.java:31`–`:35`). п. 4: `GatewayRoutingTest.java:111`–`:115` `@Test`, `sendWithHost("evil.example")`; импорты `ParameterizedTest`, `ValueSource` нужны тестам `:78`, `:129`. п. 6: `gateway/src/main/resources/application.yaml:5` одна фраза. п. 7: комментарий над тестом удалён. Проверено чтением diff и файлов, сборкой в `verify`. | |
+| 2 | В diff нет изменений сверх решений, кроме отчёта и `tasks.md`? | ДА | `git diff 0f2d00c..HEAD --stat`: 4 файла кода и отчёт; каждый hunk соответствует одному из пп. 1, 2, 3, 4, 6, 7. По п. 5 («не исправлено») тест `serviceGetsGatewayAddressInsteadOfClientForwardingHeaders` и varargs `send` не тронуты. Проверено чтением diff. | |
+| 3 | Правки не ослабили проверки? | ДА | Утверждения `assertGatewayAddress` (`GatewayRoutingTest.java:121`–`:127`) и проверка статуса `:117` не менялись. Убран только вход `evil.example:9999`, который по опытам A и C схлопывания падал там же, где `evil.example`. Мутации M1 и M3 ловятся обоими тестами про адрес, M2 ловится тестом с `Forwarded`, то есть удалённые `getHeaders` и `FilterRegistrationBean` не оставили незамеченной поломки. Проверено запуском. Замечание к обоснованию п. 5 (на ответ не влияет): без `removeOnly` шлюз не «дописывает адрес клиента к своему», а отвечает 500 (M2); тест это ловит, но не проверяет статус и падает на NPE в `:122`, а не на понятной проверке. | minor |
+
+Итог: блокирующих 0, важных 0, мелких 1.
