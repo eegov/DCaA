@@ -1,0 +1,16 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: reports
+  # Те же значения БД, что у сервиса студентов: один .env в корне репозитория. Переменные окружения важнее файла.
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:students}
+    username: ${DB_USER:students}
+    password: ${DB_PASSWORD:students}
+  mvc:
+    problemdetails:
+      enabled: true   # ошибки (405 на изменяющий запрос) в формате ProblemDetail, как у сервиса студентов

@@ -21,6 +21,8 @@ function gitRoot(dir) {
   }
 }
 const projectDir = process.env.CLAUDE_PROJECT_DIR || gitRoot(call.cwd);
+// Changeset сравниваются по пути внутри каталога changelog, а не по пути от корня: так влитый в dev 001
+// узнаётся и после переноса модуля (лаба 2 перенесла src/ в students/src/).
 const CHANGELOG_DIR = 'src/main/resources/db/changelog/';
 const CHANGELOG_MASTER = 'db.changelog-master.yaml';
 const FOR_CODEX = process.argv.includes('--codex');
@@ -36,13 +38,20 @@ function deny(reason) {
   process.exit(2);
 }
 
+// Путь файла внутри каталога changelog любого модуля или null, если файл не в changelog.
+function insideChangelog(file) {
+  if (file.startsWith(CHANGELOG_DIR)) return file.slice(CHANGELOG_DIR.length);
+  const at = file.indexOf(`/${CHANGELOG_DIR}`);
+  return at === -1 ? null : file.slice(at + 1 + CHANGELOG_DIR.length);
+}
+
 // Changeset-файлы, которые уже есть в dev: Liquibase хранит checksum каждого применённого changeset,
 // после правки приложение не стартует с ValidationFailedException на любой БД, где миграция уже прошла.
 function changesetsInDev() {
   try {
-    return execFileSync('git', ['ls-tree', '-r', '--name-only', 'dev', '--', CHANGELOG_DIR],
+    return execFileSync('git', ['ls-tree', '-r', '--name-only', 'dev'],
       { cwd: projectDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
-      .split('\n').filter((f) => f && !f.endsWith(CHANGELOG_MASTER));
+      .split('\n').filter((f) => insideChangelog(f) !== null && !f.endsWith(CHANGELOG_MASTER));
   } catch {
     return [];
   }
@@ -234,7 +243,8 @@ for (const file of files.map(realPath)) {
     deny('в .env лежат локальные пароли, агент их не меняет. Пример значений в .env.example');
   }
   // Changeset, который уже есть в ветке dev, менять нельзя.
-  const merged = relative.startsWith(CHANGELOG_DIR) && changesetsInDev().find((f) => normalize(f) === relative);
+  const name = insideChangelog(relative);
+  const merged = name && changesetsInDev().find((f) => insideChangelog(normalize(f)) === name);
   if (merged) {
     deny(`${merged} уже влит в dev и мог быть применён. Создай новый changeset по образцу 001 и подключи его в db.changelog-master.yaml`);
   }

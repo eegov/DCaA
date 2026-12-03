@@ -4,7 +4,7 @@
 # который пишет субагент-ревьюер в чистом контексте (скилл code-review): последний раунд
 # без blocker и major, после него схлопывание, после схлопывания чистая проверка правок;
 # коммит с таблицей схлопывания только текстовый, а с коммита последней проверки менялись только тексты.
-# Ветка chore/* проходит без отчёта, если не трогает src/, pom.xml, Dockerfile и compose.yaml.
+# Ветка chore/* проходит без отчёта, если не трогает src/ и pom.xml любого модуля, Dockerfile и compose.yaml.
 # Хук срабатывает только при создании merge-коммита. Fast-forward закрыт настройкой merge.ff=false
 # (docs/harness.md) и правилом guard.js для агента; git merge --ff-only человека этот хук не остановит.
 [ "$(git branch --show-current)" = "dev" ] || exit 0
@@ -25,11 +25,13 @@ case "$GIT_REFLOG_ACTION" in
 esac
 
 # chore/* идёт без отчёта ревью, поэтому через него не проходят код, миграции, сборка и запуск
-# (src/, pom.xml, Dockerfile, compose.yaml: последние два реализуют сценарии service-runtime).
+# (src/ и pom.xml любого модуля, Dockerfile, compose.yaml: последние два реализуют сценарии service-runtime).
+# Шаблоны, а не список модулей: модули следующих лаб попадут под проверку без правки хука.
 # AGENTS.md, «Инварианты». HEAD здесь ещё dev.
 case "$merged" in
   chore/*)
-    code=$(git -c core.quotepath=off diff --no-renames --name-only "HEAD...$merged" -- src pom.xml Dockerfile compose.yaml)
+    code=$(git -c core.quotepath=off diff --no-renames --name-only "HEAD...$merged" -- \
+      ':(glob)**/src/**' ':(glob)**/pom.xml' ':(glob)**/Dockerfile' compose.yaml)
     [ -z "$code" ] ||
       fail "ветка $merged меняет код, сборку или запуск: $(echo $code)" \
            "Перенеси эти правки в feature/<имя> или fix/<имя> от dev и пройди скилл code-review; если меняется поведение, сначала OpenSpec (propose, apply)."

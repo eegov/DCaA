@@ -19,10 +19,13 @@ services:
       interval: 2s
       retries: 30
 
-  # Профиль app: без него `docker compose up` поднимает только БД (режим локального запуска сервиса).
-  app:
+  # Без профиля app Compose поднимает только БД для локального запуска.
+  students:
     profiles: [app]
-    build: .
+    build:
+      context: .
+      args:
+        MODULE: students
     environment:
       DB_HOST: db          # имя сервиса БД в сети students
       DB_PORT: "5432"      # порт внутри сети, а не опубликованный на хосте
@@ -30,7 +33,7 @@ services:
       DB_USER: ${DB_USER:-students}
       DB_PASSWORD: ${DB_PASSWORD:-students}
     ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8080"
+      - "127.0.0.1:${STUDENTS_PORT:-8081}:8081"
     networks:
       - students
     depends_on:
@@ -38,11 +41,50 @@ services:
         condition: service_healthy   # сервис стартует, когда PostgreSQL принимает соединения
     healthcheck:
       # healthy, когда /actuator/health отвечает 200; без БД health ждёт соединения дольше timeout, и проба падает
-      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health"]
       interval: 5s
       timeout: 3s
       retries: 3
       start_period: 60s
+
+  reports:
+    profiles: [app]
+    build:
+      context: .
+      args:
+        MODULE: reports
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${DB_NAME:-students}
+      DB_USER: ${DB_USER:-students}
+      DB_PASSWORD: ${DB_PASSWORD:-students}
+    ports:
+      - "127.0.0.1:${REPORTS_PORT:-8082}:8082"
+    networks:
+      - students
+    depends_on:
+      students:
+        condition: service_healthy
+
+  gateway:
+    profiles: [app]
+    build:
+      context: .
+      args:
+        MODULE: gateway
+    environment:
+      STUDENTS_URL: http://students:8081
+      REPORTS_URL: http://reports:8082
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    networks:
+      - students
+    depends_on:
+      students:
+        condition: service_healthy
+      reports:
+        condition: service_started
 
 networks:
   students:
