@@ -28,3 +28,18 @@
 - п. 10 (б) исправлено: README описывает `GATEWAY_PUBLIC_URL`, её значения по умолчанию и что `Location` строится по ней. В `.env.example` не добавлена: шлюз этот файл не читает, а в Compose значение выводится из `GATEWAY_PORT`.
 - п. 10 (а) не исправлено, потому что значение задаём мы сами (по умолчанию и в `compose.yaml`), а проверка формата при старте была бы защитой «на всякий случай», которую AGENTS.md запрещает.
 - п. 14 не исправлено, потому что тест отчётов закрывает находку той же проверки lab-grader, ради которой заведена ветка, и лежит отдельным коммитом.
+
+# Схлопывание fix/gateway-public-address
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 242 (students 5 + 219, reports 7, gateway 11), упало 0.
+
+Опыты на копиях `git archive HEAD` в scratchpad, репозиторий не менялся, каждый вариант прогнан `./mvnw -pl gateway test`: (A) без `getHeader` в обёртке: 3 падения, сервис получает `Forwarded: host=evil.example` (`GatewayRoutingTest.java:127`); (B) `PublicAddressFilter` обычным `@Bean` без `FilterRegistrationBean` и `setOrder`: 11 из 11; (C) без `PublicAddressFilter`: оба значения `Host` из `:113` падают на одной проверке `:124`; (D) без `getHeaders` в обёртке: 11 из 11.
+
+| № | Что лишнее | Где (файл:строка) | Что удалить или упростить |
+|---|---|---|---|
+| 1 | Переопределение `getHeaders("Host")` ни на что не влияет: опыт D, все тесты зелёные. Нужен только `getHeader` (опыт A). Это защита «на всякий случай», которую запрещает AGENTS.md. | `PublicAddressFilter.java:53`–`:58`, импорты `:10`–`:11` | Удалить метод `getHeaders` и импорты `Collections`, `Enumeration`. |
+| 2 | `FilterRegistrationBean` и `setOrder(HIGHEST_PRECEDENCE + 1)` для фильтра, который не зависит от порядка: две обёртки переопределяют разные методы, а Spring Boot сам регистрирует бины `Filter` (опыт B). | `GatewayApplication.java:28`–`:33` | Заменить на `@Bean PublicAddressFilter usePublicAddress(@Value("${gateway.public-url}") URI publicUrl) { return new PublicAddressFilter(publicUrl); }`. |
+| 3 | Вложенный `static` класс хранит свою копию `publicUrl`, а конструктор принимает его вторым параметром. | `PublicAddressFilter.java:33`–`:40` | Сделать `PublicAddressRequest` нестатическим внутренним классом и убрать его поле и параметр конструктора. |
+| 4 | Второе значение `evil.example:9999` не ловит ничего сверх первого: без фильтра оба падают на `:124` (опыт C), без `getHeader` оба на `:127` (опыт A). | `GatewayRoutingTest.java:112`–`:114` | Оставить `@Test` с одним `Host: evil.example`, убрать `@ParameterizedTest` и `@ValueSource`. |
+| 5 | Два теста проверяют один `assertGatewayAddress` на двух видах подмены. Ради первого в `send` есть параметр `headers`, другие вызовы его не используют. | `GatewayRoutingTest.java:100`–`:109`, `:153`–`:155`, `:123` | Добавить строки `Forwarded` и `X-Forwarded-Host` в сырой запрос `sendWithHost` и оставить один тест. Удалить `serviceGetsGatewayAddressInsteadOfClientForwardingHeaders`, varargs `headers` в `send`, встроить `assertGatewayAddress` в оставшийся тест. По желанию: при раздельных тестах падение сразу показывает, какой из двух фильтров сломан. |
+| 6 | Комментарий к настройке в третий раз пересказывает javadoc фильтра (`PublicAddressFilter.java:14`–`:18`) и README (`README.md:79`–`:81`). | `gateway/src/main/resources/application.yaml:5`–`:6` | Удалить комментарий или оставить первую фразу «Адрес, по которому клиенты обращаются к шлюзу». |
+| 7 | Комментарий к тесту повторяет последнюю фразу javadoc фильтра и имя теста. | `GatewayRoutingTest.java:111` | Удалить. |
