@@ -64,6 +64,22 @@ class ReportApiIT {
         assertThat(result).bodyJson().isStrictlyEqualTo("[]");
     }
 
+    /** Запись и смену статуса делает SQL вместо сервиса студентов: отчёт читает БД при каждом запросе. */
+    @Test
+    void changesAreVisibleWithoutRestart() {
+        insert("100", "Иванов", "Иван", null, "ИВТ-11", 1, "ACTIVE");
+        assertThat(mvc.get().uri("/api/reports/students").exchange()).bodyJson().extractingPath("$.length()").isEqualTo(1);
+
+        insert("200", "Петрова", "Анна", null, "ИВТ-21", 3, "ACTIVE");
+        jdbc.update("UPDATE students SET status = 'EXPELLED' WHERE record_book_number = '100'");
+
+        MvcTestResult result = mvc.get().uri("/api/reports/students").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).bodyJson().extractingPath("$[*].recordBookNumber").isEqualTo(List.of("100", "200"));
+        assertThat(result).bodyJson().extractingPath("$[0].status").isEqualTo("EXPELLED");
+    }
+
     @Test
     void serviceStartLeavesOnlyStudentsSchema() {
         var tables = jdbc.queryForList(
