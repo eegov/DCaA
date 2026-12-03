@@ -21,7 +21,3 @@ spring:
               uri: ${STUDENTS_URL:http://localhost:8081}
               predicates:
                 - Path=/api/students,/api/students/**
-            - id: reports
-              uri: ${REPORTS_URL:http://localhost:8082}
-              predicates:
-                - Path=/api/reports/**

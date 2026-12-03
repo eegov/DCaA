@@ -35,7 +35,6 @@ class GatewayRoutingTest {
     private static final String CRLF = "\r\n";
 
     private static final Stub STUDENTS = new Stub();
-    private static final Stub REPORTS = new Stub();
     private static final HttpClient CLIENT = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     @LocalServerPort
@@ -44,19 +43,16 @@ class GatewayRoutingTest {
     @DynamicPropertySource
     static void serviceUrls(DynamicPropertyRegistry registry) {
         registry.add("STUDENTS_URL", STUDENTS::url);
-        registry.add("REPORTS_URL", REPORTS::url);
     }
 
     @AfterAll
     static void stopStubs() {
         STUDENTS.server.stop(0);
-        REPORTS.server.stop(0);
     }
 
     @BeforeEach
     void resetStubs() {
         STUDENTS.reset();
-        REPORTS.reset();
     }
 
     @Test
@@ -72,7 +68,6 @@ class GatewayRoutingTest {
         assertThat(received.method()).isEqualTo("POST");
         assertThat(received.pathAndQuery()).isEqualTo("/api/students?source=test");
         assertThat(received.body()).isEqualTo("{\"lastName\":\"Иванов\"}");
-        assertThat(REPORTS.received.get()).isNull();
     }
 
     @ParameterizedTest
@@ -84,16 +79,10 @@ class GatewayRoutingTest {
         assertThat(STUDENTS.received.get().pathAndQuery()).isEqualTo(path);
     }
 
+    /** Маршрута к сервису отчётов у шлюза нет: старый путь лабы 2 для шлюза неизвестен. */
     @Test
-    void reportRequestReachesReportsService() throws Exception {
-        REPORTS.respond(200, "application/json", "[{\"id\":1}]");
-
-        HttpResponse<String> response = send("GET", "/api/reports/students", null);
-
-        assertThat(response.statusCode()).isEqualTo(200);
-        assertThat(response.body()).isEqualTo("[{\"id\":1}]");
-        assertThat(REPORTS.received.get().method()).isEqualTo("GET");
-        assertThat(REPORTS.received.get().pathAndQuery()).isEqualTo("/api/reports/students");
+    void reportsPathGives404AndReachesNoService() throws Exception {
+        assertThat(send("GET", "/api/reports/students", null).statusCode()).isEqualTo(404);
         assertThat(STUDENTS.received.get()).isNull();
     }
 
@@ -143,7 +132,6 @@ class GatewayRoutingTest {
     void unknownPathGives404AndReachesNoService() throws Exception {
         assertThat(send("GET", "/api/unknown", null).statusCode()).isEqualTo(404);
         assertThat(STUDENTS.received.get()).isNull();
-        assertThat(REPORTS.received.get()).isNull();
     }
 
     private HttpResponse<String> send(String method, String path, String body, String... headers) throws Exception {
