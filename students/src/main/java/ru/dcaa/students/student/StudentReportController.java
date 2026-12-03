@@ -48,10 +48,10 @@ class StudentReportController {
         return List.of(students);
     }
 
-    /** Все поля, которые в таблице NOT NULL; отчество необязательное. Запись без курса Jackson сам не разбирает. */
+    /** Поля, которые в таблице NOT NULL, кроме курса: запись без курса Jackson сам не разбирает. */
     private static boolean isStudent(StudentResponse student) {
         return student != null && student.id() != null && student.recordBookNumber() != null
                 && student.lastName() != null && student.firstName() != null && student.groupName() != null
-                && student.course() > 0 && student.status() != null;
+                && student.status() != null;
     }
 }

@@ -181,7 +181,7 @@ class StudentReportIT {
         assertThat(result).bodyJson().extractingPath("$.title").isEqualTo(status.getReasonPhrase());
         assertThat(result).bodyJson().extractingPath("$.detail").asString().isNotBlank();
         String port = reportsUrl.substring(reportsUrl.lastIndexOf(':') + 1);
-        assertThat(result).body().asString().doesNotContain(reportsUrl).doesNotContain(":" + port);
+        assertThat(result).body().asString().doesNotContain(":" + port);
     }
 
     /** Заглушка сервиса отчётов: на GET /api/reports/students отвечает заданными кодом и телом после задержки. */

@@ -32,7 +32,7 @@ services:
       DB_NAME: ${DB_NAME:-students}
       DB_USER: ${DB_USER:-students}
       DB_PASSWORD: ${DB_PASSWORD:-students}
-      REPORTS_URL: http://reports:8082   # сервис отчётов доступен только внутри сети students
+      REPORTS_URL: http://reports:8082
     ports:
       - "127.0.0.1:${STUDENTS_PORT:-8081}:8081"
     networks:

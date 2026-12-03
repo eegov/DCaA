@@ -15,7 +15,6 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
@@ -48,7 +47,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RestClientException.class)
     ProblemDetail handleReportsFailure(RestClientException exception) {
         log.warn("Запрос к сервису отчётов не удался", exception);
-        if (exception instanceof ResourceAccessException && isReadTimeout(exception)) {
+        if (isReadTimeout(exception)) {
             return ProblemDetail.forStatusAndDetail(HttpStatus.GATEWAY_TIMEOUT, "Сервис отчётов не ответил вовремя");
         }
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,

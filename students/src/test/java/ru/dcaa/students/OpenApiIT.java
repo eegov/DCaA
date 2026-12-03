@@ -47,7 +47,6 @@ class OpenApiIT {
             "DELETE /api/students/{id}", Set.of("204", "400", "404"),
             "GET /api/students/report", Set.of("200", "502", "504"));
 
-    /** Списки студентов: остальные успешные ответы с телом отдают одного студента. */
     private static final Set<String> LISTS = Set.of("GET /api/students", "GET /api/students/report");
 
     @DynamicPropertySource

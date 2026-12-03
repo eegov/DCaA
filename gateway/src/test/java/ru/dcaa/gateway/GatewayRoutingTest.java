@@ -46,12 +46,12 @@ class GatewayRoutingTest {
     }
 
     @AfterAll
-    static void stopStubs() {
+    static void stopStub() {
         STUDENTS.server.stop(0);
     }
 
     @BeforeEach
-    void resetStubs() {
+    void resetStub() {
         STUDENTS.reset();
     }
 
@@ -77,13 +77,6 @@ class GatewayRoutingTest {
 
         assertThat(send("GET", path, null).statusCode()).isEqualTo(200);
         assertThat(STUDENTS.received.get().pathAndQuery()).isEqualTo(path);
-    }
-
-    /** Маршрута к сервису отчётов у шлюза нет: старый путь лабы 2 для шлюза неизвестен. */
-    @Test
-    void reportsPathGives404AndReachesNoService() throws Exception {
-        assertThat(send("GET", "/api/reports/students", null).statusCode()).isEqualTo(404);
-        assertThat(STUDENTS.received.get()).isNull();
     }
 
     /** Клиент присылает свои заголовки переадресации: до сервиса доходит только публичный адрес шлюза. */
@@ -128,9 +121,11 @@ class GatewayRoutingTest {
         assertThat(response.body()).isEqualTo(problem);
     }
 
-    @Test
-    void unknownPathGives404AndReachesNoService() throws Exception {
-        assertThat(send("GET", "/api/unknown", null).statusCode()).isEqualTo(404);
+    /** Маршрута к сервису отчётов у шлюза нет: старый путь лабы 2 для шлюза так же неизвестен. */
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/unknown", "/api/reports/students"})
+    void unknownPathGives404AndReachesNoService(String path) throws Exception {
+        assertThat(send("GET", path, null).statusCode()).isEqualTo(404);
         assertThat(STUDENTS.received.get()).isNull();
     }
 
