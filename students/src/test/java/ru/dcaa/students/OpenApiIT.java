@@ -33,7 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
  * описание OpenAPI сверяется с таблицей кодов из спецификации, а не с самим собой.
  * Сервис отчётов в этом тесте недоступен (закрытый порт), чтобы получить настоящий ответ 502.
  */
-@SpringBootTest(properties = "spring.http.clients.connect-timeout=10s")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import(PostgresTestConfiguration.class)
 class OpenApiIT {

@@ -31,7 +31,6 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
@@ -135,7 +134,7 @@ class StudentReportIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"id\":1}", "не json", "[{\"id\":1,\"status\":\"UNKNOWN\"}]"})
+    @ValueSource(strings = {"{\"id\":1}", "не json", "[{\"id\":1,\"status\":\"UNKNOWN\"}]", "null", "", "[null]"})
     void unparsableReportGives502(String body) {
         REPORTS.respond(200, body, Duration.ZERO);
 
@@ -155,12 +154,8 @@ class StudentReportIT {
         assertThat(output).contains("Запрос к сервису отчётов не удался");
     }
 
-    /**
-     * Сервис отчётов не принимает соединения. Таймаут соединения увеличен: Windows отклоняет соединение
-     * с закрытым портом localhost не сразу, а после повторов, и при 2 с тест мог бы получить таймаут, то есть 504.
-     */
+    /** Сервис отчётов не принимает соединения. */
     @Nested
-    @TestPropertySource(properties = "spring.http.clients.connect-timeout=10s")
     class ReportsServiceDown {
 
         private static final String CLOSED_URL = "http://localhost:" + closedPort();

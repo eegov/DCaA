@@ -1,6 +1,6 @@
 package ru.dcaa.students.error;
 
-import java.net.SocketTimeoutException;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -48,17 +48,21 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(RestClientException.class)
     ProblemDetail handleReportsFailure(RestClientException exception) {
         log.warn("Запрос к сервису отчётов не удался", exception);
-        if (exception instanceof ResourceAccessException && isTimeout(exception)) {
+        if (exception instanceof ResourceAccessException && isReadTimeout(exception)) {
             return ProblemDetail.forStatusAndDetail(HttpStatus.GATEWAY_TIMEOUT, "Сервис отчётов не ответил вовремя");
         }
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
                 "Сервис отчётов недоступен или вернул некорректный ответ");
     }
 
-    /** JDK HttpClient сообщает о таймауте HttpTimeoutException, другие движки SocketTimeoutException. */
-    private static boolean isTimeout(Throwable exception) {
+    /**
+     * Сервис отчётов принял запрос, но не ответил за read-timeout. Под RestTemplate работает JDK HttpClient,
+     * он сообщает о таймауте HttpTimeoutException. Таймаут соединения (его подкласс) значит, что сервис недоступен:
+     * так в Docker-сети выглядит остановленный контейнер, это 502.
+     */
+    private static boolean isReadTimeout(Throwable exception) {
         for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
-            if (cause instanceof HttpTimeoutException || cause instanceof SocketTimeoutException) {
+            if (cause instanceof HttpTimeoutException && !(cause instanceof HttpConnectTimeoutException)) {
                 return true;
             }
         }

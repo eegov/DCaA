@@ -5,11 +5,13 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import java.util.Arrays;
 import java.util.List;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 import ru.dcaa.students.error.ProblemDetailSchema;
 
@@ -38,6 +40,11 @@ class StudentReportController {
     @ApiResponse(responseCode = "504", description = "Сервис отчётов не ответил вовремя",
             content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     List<StudentResponse> report() {
-        return List.of(reports.getForObject("/api/reports/students", StudentResponse[].class));
+        StudentResponse[] students = reports.getForObject("/api/reports/students", StudentResponse[].class);
+        // Пустое тело, null и [null] Jackson разбирает без ошибки, но списком студентов они не являются.
+        if (students == null || Arrays.asList(students).contains(null)) {
+            throw new RestClientException("Сервис отчётов вернул пустое тело или пустой элемент списка");
+        }
+        return List.of(students);
     }
 }
