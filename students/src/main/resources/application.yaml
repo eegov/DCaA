@@ -17,6 +17,11 @@ spring:
         # Без Detail сервера в тексте SQLException: иначе Hibernate пишет в журнал значение ключа,
         # например номер зачётки при конфликте. Не в URL: в тестах @ServiceConnection подменяет URL.
         logServerErrorDetail: false
+  http:
+    clients:
+      # RestTemplate к сервису отчётов: без таймаута чтения запрос к зависшему сервису висел бы без конца
+      connect-timeout: 2s
+      read-timeout: 5s
   jpa:
     open-in-view: false
     hibernate:
@@ -28,6 +33,9 @@ spring:
     mapper:
       allow-coercion-of-scalars: false    # "course": "3" даёт 400, а не курс 3; на строковые поля не действует,
                                           # их строгость задаёт JacksonConfiguration
+
+reports:
+  url: ${REPORTS_URL:http://localhost:8082}
 
 springdoc:
   default-produces-media-type: application/json   # тип успешных ответов в OpenAPI; без него springdoc пишет */*

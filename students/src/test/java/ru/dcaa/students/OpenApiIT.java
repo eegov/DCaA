@@ -18,6 +18,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.JsonNode;
@@ -27,6 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Сценарии service-runtime «Коды ответов операций», «Ответ на приём», «Схема ошибки», «Схема ошибки совпадает с ответом»
  * и схема тела успешных ответов из требования «Документация API»:
  * описание OpenAPI сверяется с таблицей кодов из спецификации, а не с самим собой.
+ * Сервис отчётов в этом тесте недоступен (закрытый порт), чтобы получить настоящий ответ 502.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -41,7 +44,15 @@ class OpenApiIT {
             "PUT /api/students/{id}", Set.of("200", "400", "404", "409"),
             "POST /api/students/{id}/transfer", Set.of("200", "400", "404", "409"),
             "POST /api/students/{id}/expel", Set.of("200", "400", "404"),
-            "DELETE /api/students/{id}", Set.of("204", "400", "404"));
+            "DELETE /api/students/{id}", Set.of("204", "400", "404"),
+            "GET /api/students/report", Set.of("200", "502", "504"));
+
+    private static final Set<String> LISTS = Set.of("GET /api/students", "GET /api/students/report");
+
+    @DynamicPropertySource
+    static void closedReportsUrl(DynamicPropertyRegistry registry) {
+        registry.add("reports.url", ClosedPort::url);
+    }
 
     @Autowired
     MockMvcTester mvc;
@@ -69,13 +80,13 @@ class OpenApiIT {
         assertThat(apiDocs.at("/paths/~1api~1students/post/responses/201/headers/Location").isMissingNode()).isFalse();
     }
 
-    /** Список отдаёт массив студентов, остальные успешные ответы с телом одного студента. */
+    /** Списки отдают массив студентов, остальные успешные ответы с телом одного студента. */
     @Test
     void everySuccessWithBodyIsStudentJson() {
         for (Response response : responses()) {
             if (response.code().startsWith("2") && !response.code().equals("204")) {
                 JsonNode schema = response.node().at("/content/application~1json/schema");
-                JsonNode student = response.operation().equals("GET /api/students") ? schema.path("items") : schema;
+                JsonNode student = LISTS.contains(response.operation()) ? schema.path("items") : schema;
                 assertThat(student.at("/$ref").asString()).as(response.operation())
                         .isEqualTo("#/components/schemas/StudentResponse");
             }
@@ -85,7 +96,7 @@ class OpenApiIT {
     @Test
     void everyErrorIsProblemDetail() {
         for (Response response : responses()) {
-            if (response.code().startsWith("4")) {
+            if (response.code().startsWith("4") || response.code().startsWith("5")) {
                 JsonNode content = response.node().get("content");
                 assertThat(content.propertyNames()).as(response.operation() + " " + response.code())
                         .containsExactly("application/problem+json");
@@ -137,6 +148,14 @@ class OpenApiIT {
         MvcTestResult result = admit(student);
 
         assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertEveryFieldDeclaredInProblemSchema(result);
+    }
+
+    @Test
+    void problemSchemaDeclaresEveryFieldOfBadGatewayResponse() {
+        MvcTestResult result = mvc.get().uri("/api/students/report").exchange();
+
+        assertThat(result).hasStatus(HttpStatus.BAD_GATEWAY);
         assertEveryFieldDeclaredInProblemSchema(result);
     }
 
