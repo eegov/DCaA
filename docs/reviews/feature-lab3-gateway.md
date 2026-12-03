@@ -43,3 +43,44 @@
 - п. 10 исправлено: контроллер проверяет у каждого элемента все поля, которые в таблице NOT NULL, и курс больше 0; тест на `[{"course":3}]`.
 - п. 12 исправлено: строки README о шлюзе и заглушках.
 - п. 14 не исправлено, потому что разбивка коммитов потребовала бы переписать историю ветки, а rebase в проекте запрещён (`.githooks/pre-rebase`).
+
+# Ревью feature/lab3-gateway, раунд 2
+Прогон: `./mvnw verify` → BUILD SUCCESS; тестов 259 (students 6 unit + 235 IT, reports 7, gateway 11), упало 0.
+
+| № | Вопрос | Ответ | Доказательство | Важность |
+|---|---|---|---|---|
+| 1 | Выполнено каждое требование лабы 3? | ДА | Порт `reports` не публикуется (`compose.yaml:63`), маршрута к отчётам у шлюза нет (`gateway/src/main/resources/application.yaml:20-23`), `GatewayRoutingTest.java:84` даёт 404. Отчёт через RestTemplate: `StudentReportController.java:43`, бин `ReportsClientConfiguration.java:17`. Проверено чтением и запуском. | |
+| 2 | Каждый сценарий покрыт тестом со статусом, телом и БД? | ДА | Таблица ниже, клеток без теста нет. Клетка «через шлюз» в `verify` покрыта по звеньям: маршрут `/api/students/report` (`GatewayRoutingTest.java:75`), разбор того же набора полей (`StudentReportIT.java:73`), ответ сервиса отчётов из БД (`ReportApiIT.java:50`); целиком её закрывает коллекция Postman (`docs/postman/dcaa.postman_collection.json:87`, `:127`, статус и запись в отчёте после приёма и отчисления). Прогон Newman записан автором (`0dd3371`), мной не повторялся. Проверено чтением и запуском `verify`. | |
+| 3 | Нет лишнего кода, эндпоинтов, полей, зависимостей? | ДА | После раунда 1 добавлены только `ClosedPort`, проверка полей `isStudent` (`StudentReportController.java:52`, закрывает требование «не разбирается как список студентов») и путь в `GatewayRoutingTest`. Проверено `git diff dbed079..HEAD`. | |
+| 4 | Ошибки не проглатываются и не становятся 500 без причины? | ДА | `ApiExceptionHandler.java:48-56`: любой `RestClientException` пишется в WARN и даёт 502/504; неполный ответ переводится в `RestClientException` (`StudentReportController.java:45-46`). Проверено чтением и запуском. | |
+| 5 | Нет дублирования и копипасты? | ДА | `closedPort()` вынесен в `ClosedPort.java`, используется в `OpenApiIT.java:55` и `StudentReportIT.java:160`. Проверено чтением. | |
+| 6 | Нет мёртвого кода и конфигурации? | ДА | `git grep -nE "8082\|/api/reports\|REPORTS_"` вне архива, `docs/reviews` и активного изменения находит только живые места (README, compose, коллекция, тесты, сервис отчётов). `openspec/specs/*` ещё лабы 2, их обновит archive. Проверено командой. | |
+| 7 | Входные данные проверяются на границе? | ДА | У `GET /api/students/report` входа нет; `PUT`/`DELETE` на этом пути отсекает конвертация `{id}` (`StudentReportIT.java:109`). Проверено чтением и запуском. | |
+| 8 | Схему создаёт только Liquibase, `ddl-auto: validate`? | ДА | `students/src/main/resources/application.yaml:28`, changelog в ветке не менялся (`git diff dev...HEAD --stat`). Проверено чтением и запуском (`MigrationIT`). | |
+| 9 | Бизнес-правила тестируются без ручного запуска? | ДА | `StudentReportIT` на заглушке `HttpServer`, `ApiExceptionHandlerTest` без сети, `GatewayRoutingTest` без Docker. Проверено запуском. | |
+| 10 | Нет ошибок логики и пропущенных крайних случаев? | ДА | `[null]`, `null`, пустое тело и `[{"course":3}]` дают 502 (`StudentReportIT.java:136`). Таймаут чтения и соединения различаются по типу причины (`ApiExceptionHandler.java:63-69`); по байткоду `JdkClientHttpRequest$TimeoutHandler` из spring-web 7.0.10 таймер чтения при срабатывании бросает `HttpTimeoutException`, это 504, тест `StudentReportIT.java:144`. Проверено чтением, запуском и `javap`. | |
+| 11 | По README можно с нуля запустить оба режима? | ДА | Docker `README.md:56`, локально `:67-70`, проверка `:76-80`, закрытый порт `:107-108`. Текст «`no port 8082/tcp`» (`:105`) не проверял: стек не запущен. Время не измерял. Проверено чтением. | |
+| 12 | Документация без устаревших и неверных утверждений? | НЕТ | `StudentReportController.java:51`: «Курс без значения Jackson читает как 0» неверно. Опыт на jackson-databind 3.1.7 (scratchpad): `FAIL_ON_NULL_FOR_PRIMITIVES` по умолчанию `true`, `[{"id":1,"recordBookNumber":"1","status":"ACTIVE"}]` в record с `int course` даёт `MismatchedInputException: Cannot map null into type int`; Boot 4.1.2 это не меняет (`spring.jackson.use-jackson2-defaults` по умолчанию `false`, в проекте не задан). Поведение верное (ответ всё равно 502), неверна только причина в комментарии: `course() > 0` ловит явный `"course":0` и отрицательные значения. `README.md:32`: «`GET /api/reports/students` внутри Docker-сети», а в локальном режиме запрос идёт на `localhost:8082` (`:52` это уточняет). Проверено опытом и чтением. | minor |
+| 13 | Нет секретов, логов, артефактов? | ДА | В diff только исходники, конфиги и документы; `postman/`, `.postman/` не отслеживаются. Проверено `git diff dev...HEAD --stat`, `git status`. | |
+| 14 | Коммиты в Conventional Commits, каждый делает одно? | НЕТ | Находка раунда 1 остаётся (`f77c1c2`, `352170e`). Новый `5b6f738 fix: apply review round 1` тоже собирает несколько дел: рефакторинг тестов (`ClosedPort`), новое поведение (`isStudent`), правку README и теста шлюза. Проверено `git log --stat dbed079..HEAD`. | minor |
+| 15 | Совпадают фактические ответы, OpenAPI и тесты? | ДА | `GET /api/students/report`: сервис отдаёт 200, 502, 504 (`StudentReportController.java:42`, `ApiExceptionHandler.java:48`); объявлены те же три (`StudentReportController.java:37-41`), сверены с таблицей спецификации (`OpenApiIT.java:48`, `:72`), схема 200 массив `StudentResponse` (`OpenApiIT.java:86`), 502/504 `problem+json` (`:98`), поля тела 502 объявлены в схеме (`:156`); проверены 200 (`StudentReportIT.java:73`, `:89`), 502 (`:125`, `:137`, `:168`), 504 (`:144`). 405 на `POST` разрешено не объявлять; `PUT`/`DELETE` уходят в `/{id}`, где 400 объявлен. Заголовков у операции нет. Остальные операции не менялись. Проверено чтением и запуском. | |
+
+Таблица «статус студента × операция → ожидаемый ответ» (статус влияет только на содержимое отчёта):
+
+| Статус | Операция | Ожидается | Тест |
+|---|---|---|---|
+| `ACTIVE`, `EXPELLED` | `GET /api/students/report` у сервиса студентов | 200, те же студенты в том же порядке, все поля | `StudentReportIT.java:73` (заглушка) |
+| нет студентов | `GET /api/students/report` | 200, `[]` | `StudentReportIT.java:89` |
+| `ACTIVE` после приёма, `EXPELLED` после отчисления | `GET /api/students/report` через шлюз, настоящие сервисы | 200, статус из общей БД | Postman/Newman (`dcaa.postman_collection.json:87`, `:127`); по звеньям в `verify`: `GatewayRoutingTest.java:75`, `StudentReportIT.java:73`, `ReportApiIT.java:50` |
+| любой | `POST /api/students/report` | 405, сервис отчётов не вызван | `StudentReportIT.java:99` |
+| любой | `PUT`, `DELETE /api/students/report` | 400 `problem+json`, БД без изменений | `StudentReportIT.java:109` |
+| — | шлюз `GET /api/reports/students` | 404, до сервисов не доходит | `GatewayRoutingTest.java:84` |
+| — | сбой: отказ, 500, кривое тело, неполная запись, молчание | 502, 502, 502, 502, 504, без адреса, запись в журнале | `StudentReportIT.java:168`, `:125`, `:137`, `:137`, `:144` |
+| — | таймаут соединения (остановленный контейнер) | 502 | `ApiExceptionHandlerTest.java:17` |
+
+Итог: блокирующих 0, важных 0, мелких 2.
+Главное, что нужно исправить: комментарий `StudentReportController.java:51` о курсе (Jackson 3 отклоняет запись без `course`, проверка `> 0` нужна только для явного 0 и отрицательных); уточнить `README.md:32` для локального режима.
+
+Решения по раунду 2:
+- п. 12 исправлено: комментарий у `isStudent` говорит, что запись без курса Jackson не разбирает сам; README называет адрес сервиса отчётов только для контейнеров.
+- п. 14 не исправлено, потому что разбивка коммитов потребовала бы переписать историю ветки, а rebase в проекте запрещён (`.githooks/pre-rebase`).
