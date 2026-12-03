@@ -15,7 +15,7 @@
 
 - [x] 3.1 `compose.yaml` и `.env.example` по design.md (у `reports` нет `ports`, у `students` есть `REPORTS_URL`, у `gateway` нет `REPORTS_URL` и `depends_on: reports`, нет `REPORTS_PORT`); проверено на Windows 11 на отдельном Compose-проекте (`-p`, свои порты хоста): `up -d --build --wait` завершается с кодом 0, `students` и `db` в `healthy`; шлюз отвечает 200 на `GET /api/students` и `GET /api/students/report`, 404 на `GET /api/reports/students`; сервис студентов на своём порту отвечает на `GET /api/students`; `docker compose port reports 8082` пуст, соединение с 8082 на хосте не устанавливается; `docker compose stop reports` даёт 502 `application/problem+json` через шлюз, после `start` снова 200; `docker compose pause reports` даёт через шлюз 504 от сервиса студентов примерно через 5 с (шлюз не обрывает раньше), после `unpause` снова 200; после `stop db` не позже чем через 60 с `students` в `unhealthy`
 - [x] 3.2 Локальный режим на Windows 11: `docker compose up -d db`, `.\mvnw.cmd -pl students spring-boot:run`, так же `reports` и `gateway` в отдельных терминалах; шлюз отвечает 200 на `GET /api/students` и `GET /api/students/report`
-- [ ] 3.3 Postman-коллекция `docs/postman/dcaa.postman_collection.json` по design.md: имя «DCaA. Лабораторная 3», отчёт через шлюз по новому пути после приёма (`ACTIVE`) и после отчисления (`EXPELLED`), `GET {{gateway}}/api/reports/students` с тестом только на статус 404, без переменной `reports` и прямого запроса к сервису отчётов; Newman на контейнерном стеке из 3.1 проходит все тесты без ошибок
+- [x] 3.3 Postman-коллекция `docs/postman/dcaa.postman_collection.json` по design.md: имя «DCaA. Лабораторная 3», отчёт через шлюз по новому пути после приёма (`ACTIVE`) и после отчисления (`EXPELLED`), `GET {{gateway}}/api/reports/students` с тестом только на статус 404, без переменной `reports` и прямого запроса к сервису отчётов; Newman на контейнерном стеке из 3.1 проходит все тесты без ошибок
 - [x] 3.4 README: таблица операций с `GET /api/students/report`, порты (сервис отчётов внутренний, в локальном режиме 8082 на хосте), команды проверки для PowerShell и `curl` для Linux и macOS, раздел Postman, поведение при недоступном сервисе отчётов; команды из README выполнены на Windows 11
 - [x] 3.5 `AGENTS.md`: строка о текущей лабе называет лабу 3; `git grep -nE "8082|/api/reports"` вне `openspec/changes/archive`, `openspec/changes/lab3-gateway` и `docs/reviews` не находит устаревших упоминаний доступа к сервису отчётов снаружи
 
@@ -30,6 +30,7 @@
 - [x] R1.1 `GatewayRoutingTest` проверяет маршрут `/api/students/report` в сервис студентов (п. 2)
 - [x] R1.2 `closedPort()` из `StudentReportIT` и `OpenApiIT` вынесен в `ClosedPort` (п. 5)
 - [x] R1.3 Отчёт проверяет обязательные поля каждого элемента, запись без полей даёт 502, тест в `StudentReportIT` (п. 10)
+- [x] R1.5 Коллекция Postman прогнана через Newman на контейнерном стеке, задача 3.3 закрыта (п. 2)
 - [x] R1.4 README: назначение шлюза и число заглушек в `GatewayRoutingTest` (п. 12)
 
 ## Workflow follow-up
