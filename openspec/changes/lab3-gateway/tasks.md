@@ -21,7 +21,7 @@
 
 ## 4. Проверка
 
-- [ ] 4.1 `./mvnw verify` в корне проходит на Windows 11 с Docker Desktop: тесты всех трёх модулей
+- [x] 4.1 `./mvnw verify` в корне проходит на Windows 11 с Docker Desktop: тесты всех трёх модулей
 - [ ] 4.2 Ревью в чистом контексте (скилл `code-review`): последний раунд без blocker и major, проход «схлопывания» и проверка правок проведены, отчёт `docs/reviews/feature-lab3-gateway.md`
 - [ ] 4.3 После исправлений по ревью `./mvnw verify` проходит
 
