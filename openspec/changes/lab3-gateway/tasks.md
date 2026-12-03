@@ -25,6 +25,13 @@
 - [ ] 4.2 Ревью в чистом контексте (скилл `code-review`): последний раунд без blocker и major, проход «схлопывания» и проверка правок проведены, отчёт `docs/reviews/feature-lab3-gateway.md`
 - [ ] 4.3 После исправлений по ревью `./mvnw verify` проходит
 
+## Исправления по ревью, раунд 1
+
+- [x] R1.1 `GatewayRoutingTest` проверяет маршрут `/api/students/report` в сервис студентов (п. 2)
+- [x] R1.2 `closedPort()` из `StudentReportIT` и `OpenApiIT` вынесен в `ClosedPort` (п. 5)
+- [x] R1.3 Отчёт проверяет обязательные поля каждого элемента, запись без полей даёт 502, тест в `StudentReportIT` (п. 10)
+- [x] R1.4 README: назначение шлюза и число заглушек в `GatewayRoutingTest` (п. 12)
+
 ## Workflow follow-up
 
 - Архивировать изменение (`/openspec-archive-change`) после ревью.

@@ -71,7 +71,7 @@ class GatewayRoutingTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/students", "/api/students/7", "/api/students/7/expel"})
+    @ValueSource(strings = {"/api/students", "/api/students/7", "/api/students/7/expel", "/api/students/report"})
     void studentPathsGoToStudentsService(String path) throws Exception {
         STUDENTS.respond(200, "application/json", "[]");
 

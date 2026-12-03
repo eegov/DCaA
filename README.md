@@ -47,7 +47,7 @@
 
 | Сервис | Адрес на хосте | Назначение |
 |---|---|---|
-| `gateway` | `http://localhost:8080` | Запросы к обоим сервисам по одному адресу |
+| `gateway` | `http://localhost:8080` | Все запросы клиента, включая отчёт; передаёт их сервису студентов |
 | `students` | `http://localhost:8081` | Операции над студентами, Swagger и проверка готовности |
 | `reports` | только внутри сети (локально `http://localhost:8082`) | Список для отчёта, его запрашивает сервис студентов |
 
@@ -152,7 +152,7 @@ docker compose exec db psql -U students -d students -f /tmp/seed.sql
 ```powershell
 .\mvnw.cmd verify
 ```
-`StudentTest` проверяет правила без БД, а `GatewayRoutingTest` проверяет шлюз на двух HTTP-заглушках.
+`StudentTest` проверяет правила без БД, а `GatewayRoutingTest` проверяет шлюз на HTTP-заглушке сервиса студентов.
 Интеграционные `*IT` поднимают свою PostgreSQL через Testcontainers,
 поэтому нужен запущенный Docker. Рабочую БД тесты не трогают.
 

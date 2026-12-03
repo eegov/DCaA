@@ -5,8 +5,6 @@ import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.IOException;
-import java.net.ServerSocket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +52,7 @@ class OpenApiIT {
 
     @DynamicPropertySource
     static void closedReportsUrl(DynamicPropertyRegistry registry) {
-        registry.add("reports.url", () -> "http://localhost:" + closedPort());
+        registry.add("reports.url", ClosedPort::url);
     }
 
     @Autowired
@@ -183,15 +181,6 @@ class OpenApiIT {
                 operation.getValue().get("responses").properties().forEach(response -> responses.add(new Response(
                         operation.getKey().toUpperCase() + " " + path.getKey(), response.getKey(), response.getValue())))));
         return responses;
-    }
-
-    /** Порт, который только что был свободен и закрыт: соединение с ним отклоняется. */
-    private static int closedPort() {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     private record Response(String operation, String code, JsonNode node) {

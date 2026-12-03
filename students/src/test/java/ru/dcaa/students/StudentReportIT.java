@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
-import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -134,7 +133,7 @@ class StudentReportIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"id\":1}", "не json", "[{\"id\":1,\"status\":\"UNKNOWN\"}]", "null", "", "[null]"})
+    @ValueSource(strings = {"{\"id\":1}", "не json", "[{\"id\":1,\"status\":\"UNKNOWN\"}]", "null", "", "[null]", "[{\"course\":3}]"})
     void unparsableReportGives502(String body) {
         REPORTS.respond(200, body, Duration.ZERO);
 
@@ -158,7 +157,7 @@ class StudentReportIT {
     @Nested
     class ReportsServiceDown {
 
-        private static final String CLOSED_URL = "http://localhost:" + closedPort();
+        private static final String CLOSED_URL = ClosedPort.url();
 
         @DynamicPropertySource
         static void closedReportsUrl(DynamicPropertyRegistry registry) {
@@ -183,15 +182,6 @@ class StudentReportIT {
         assertThat(result).bodyJson().extractingPath("$.detail").asString().isNotBlank();
         String port = reportsUrl.substring(reportsUrl.lastIndexOf(':') + 1);
         assertThat(result).body().asString().doesNotContain(reportsUrl).doesNotContain(":" + port);
-    }
-
-    /** Порт, который только что был свободен и закрыт: соединение с ним отклоняется. */
-    private static int closedPort() {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
     }
 
     /** Заглушка сервиса отчётов: на GET /api/reports/students отвечает заданными кодом и телом после задержки. */

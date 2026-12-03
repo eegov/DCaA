@@ -41,10 +41,17 @@ class StudentReportController {
             content = @Content(mediaType = PROBLEM, schema = @Schema(implementation = ProblemDetailSchema.class)))
     List<StudentResponse> report() {
         StudentResponse[] students = reports.getForObject("/api/reports/students", StudentResponse[].class);
-        // Пустое тело, null и [null] Jackson разбирает без ошибки, но списком студентов они не являются.
-        if (students == null || Arrays.asList(students).contains(null)) {
-            throw new RestClientException("Сервис отчётов вернул пустое тело или пустой элемент списка");
+        // Пустое тело, null, [null] и запись без полей Jackson разбирает без ошибки, но списком студентов они не являются.
+        if (students == null || !Arrays.stream(students).allMatch(StudentReportController::isStudent)) {
+            throw new RestClientException("Сервис отчётов вернул не список студентов");
         }
         return List.of(students);
+    }
+
+    /** Все поля, которые в таблице NOT NULL; отчество необязательное. Курс без значения Jackson читает как 0. */
+    private static boolean isStudent(StudentResponse student) {
+        return student != null && student.id() != null && student.recordBookNumber() != null
+                && student.lastName() != null && student.firstName() != null && student.groupName() != null
+                && student.course() > 0 && student.status() != null;
     }
 }
