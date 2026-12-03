@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -25,8 +26,13 @@ import org.springframework.test.context.DynamicPropertySource;
  * Сценарии api-gateway на заглушках сервисов (HttpServer из JDK, без Docker): шлюз передаёт запрос как есть
  * и возвращает ответ сервиса как есть. Что сервис студентов строит Location из заголовков переадресации, проверяет StudentApiIT.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "gateway.public-url=" + GatewayRoutingTest.PUBLIC_URL)
 class GatewayRoutingTest {
+
+    /** Публичный адрес шлюза из настройки: нарочно не совпадает с адресом, по которому тест обращается к шлюзу. */
+    static final String PUBLIC_URL = "http://gateway.test:8080";
+    private static final String CRLF = "\r\n";
 
     private static final Stub STUDENTS = new Stub();
     private static final Stub REPORTS = new Stub();
@@ -91,7 +97,7 @@ class GatewayRoutingTest {
         assertThat(STUDENTS.received.get()).isNull();
     }
 
-    /** Клиент присылает свои заголовки переадресации: до сервиса доходит только адрес шлюза. */
+    /** Клиент присылает свои заголовки переадресации: до сервиса доходит только публичный адрес шлюза. */
     @Test
     void serviceGetsGatewayAddressInsteadOfClientForwardingHeaders() throws Exception {
         STUDENTS.respond(201, "application/json", "{}");
@@ -99,9 +105,27 @@ class GatewayRoutingTest {
         send("POST", "/api/students", "{}",
                 "Forwarded", "proto=https;host=evil.example", "X-Forwarded-Host", "evil.example");
 
-        Received received = STUDENTS.received.get();
-        assertThat(received.forwardedHost()).isEqualTo("localhost:" + port);
-        assertThat(received.forwarded()).contains("host=\"localhost:" + port + "\"").doesNotContain("evil");
+        assertGatewayAddress(STUDENTS.received.get());
+    }
+
+    /** Host клиента не попадает к сервису: иначе клиент сам задавал бы адрес в Location. */
+    @ParameterizedTest
+    @ValueSource(strings = {"evil.example", "evil.example:9999"})
+    void serviceGetsGatewayAddressInsteadOfClientHost(String host) throws Exception {
+        STUDENTS.respond(201, "application/json", "{}");
+
+        String statusLine = sendWithHost(host);
+
+        assertThat(statusLine).startsWith("HTTP/1.1 201");
+        assertGatewayAddress(STUDENTS.received.get());
+    }
+
+    private static void assertGatewayAddress(Received received) {
+        assertThat(received.forwardedHost()).isEqualTo("gateway.test:8080");
+        assertThat(received.forwardedPort()).isEqualTo("8080");
+        assertThat(received.forwardedProto()).isEqualTo("http");
+        assertThat(received.forwarded()).contains("host=\"gateway.test:8080\"").contains("proto=http")
+                .doesNotContain("evil");
     }
 
     @ParameterizedTest
@@ -138,8 +162,20 @@ class GatewayRoutingTest {
         return CLIENT.send(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
+    /** HttpClient из JDK не даёт задать Host, поэтому запрос пишется в сокет руками. Возвращает строку статуса. */
+    private String sendWithHost(String host) throws IOException {
+        try (Socket socket = new Socket("localhost", port)) {
+            String request = String.join(CRLF, "POST /api/students HTTP/1.1", "Host: " + host,
+                    "Content-Type: application/json", "Content-Length: 2", "Connection: close", "", "{}");
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+            String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.US_ASCII);
+            return response.substring(0, response.indexOf(CRLF));
+        }
+    }
+
     /** forwarded: все значения заголовка Forwarded через запятую, null если заголовка нет. */
-    record Received(String method, String pathAndQuery, String body, String forwardedHost, String forwarded) {
+    record Received(String method, String pathAndQuery, String body, String forwardedHost, String forwardedPort,
+                    String forwardedProto, String forwarded) {
     }
 
     /** Заглушка сервиса: запоминает последний запрос и отвечает заданными статусом, типом и телом. */
@@ -163,6 +199,8 @@ class GatewayRoutingTest {
                 received.set(new Received(exchange.getRequestMethod(), pathAndQuery,
                         new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
                         exchange.getRequestHeaders().getFirst("X-Forwarded-Host"),
+                        exchange.getRequestHeaders().getFirst("X-Forwarded-Port"),
+                        exchange.getRequestHeaders().getFirst("X-Forwarded-Proto"),
                         exchange.getRequestHeaders().containsKey("Forwarded")
                                 ? String.join(",", exchange.getRequestHeaders().get("Forwarded")) : null));
                 byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
