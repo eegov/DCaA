@@ -2,8 +2,7 @@ server:
   port: 8080
 
 gateway:
-  # Адрес, по которому клиенты обращаются к шлюзу. Сервисы получают в Forwarded и X-Forwarded-* его,
-  # а не заголовок Host, который клиент может прислать любым.
+  # Адрес, по которому клиенты обращаются к шлюзу.
   public-url: ${GATEWAY_PUBLIC_URL:http://localhost:8080}
 
 spring:

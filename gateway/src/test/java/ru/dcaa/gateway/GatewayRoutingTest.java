@@ -108,13 +108,11 @@ class GatewayRoutingTest {
         assertGatewayAddress(STUDENTS.received.get());
     }
 
-    /** Host клиента не попадает к сервису: иначе клиент сам задавал бы адрес в Location. */
-    @ParameterizedTest
-    @ValueSource(strings = {"evil.example", "evil.example:9999"})
-    void serviceGetsGatewayAddressInsteadOfClientHost(String host) throws Exception {
+    @Test
+    void serviceGetsGatewayAddressInsteadOfClientHost() throws Exception {
         STUDENTS.respond(201, "application/json", "{}");
 
-        String statusLine = sendWithHost(host);
+        String statusLine = sendWithHost("evil.example");
 
         assertThat(statusLine).startsWith("HTTP/1.1 201");
         assertGatewayAddress(STUDENTS.received.get());

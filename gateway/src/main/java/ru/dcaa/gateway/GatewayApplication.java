@@ -26,9 +26,7 @@ public class GatewayApplication {
     }
 
     @Bean
-    FilterRegistrationBean<PublicAddressFilter> usePublicAddress(@Value("${gateway.public-url}") URI publicUrl) {
-        var registration = new FilterRegistrationBean<>(new PublicAddressFilter(publicUrl));
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
-        return registration;
+    PublicAddressFilter usePublicAddress(@Value("${gateway.public-url}") URI publicUrl) {
+        return new PublicAddressFilter(publicUrl);
     }
 }

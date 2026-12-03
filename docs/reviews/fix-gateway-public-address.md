@@ -43,3 +43,14 @@
 | 5 | Два теста проверяют один `assertGatewayAddress` на двух видах подмены. Ради первого в `send` есть параметр `headers`, другие вызовы его не используют. | `GatewayRoutingTest.java:100`–`:109`, `:153`–`:155`, `:123` | Добавить строки `Forwarded` и `X-Forwarded-Host` в сырой запрос `sendWithHost` и оставить один тест. Удалить `serviceGetsGatewayAddressInsteadOfClientForwardingHeaders`, varargs `headers` в `send`, встроить `assertGatewayAddress` в оставшийся тест. По желанию: при раздельных тестах падение сразу показывает, какой из двух фильтров сломан. |
 | 6 | Комментарий к настройке в третий раз пересказывает javadoc фильтра (`PublicAddressFilter.java:14`–`:18`) и README (`README.md:79`–`:81`). | `gateway/src/main/resources/application.yaml:5`–`:6` | Удалить комментарий или оставить первую фразу «Адрес, по которому клиенты обращаются к шлюзу». |
 | 7 | Комментарий к тесту повторяет последнюю фразу javadoc фильтра и имя теста. | `GatewayRoutingTest.java:111` | Удалить. |
+
+Решения по схлопыванию:
+- п. 1 исправлено: метод `getHeaders` и импорты `Collections`, `Enumeration` удалены.
+- п. 2 исправлено: `PublicAddressFilter` регистрируется обычным `@Bean`, без `FilterRegistrationBean` и `setOrder`.
+- п. 3 исправлено: `PublicAddressRequest` стал нестатическим внутренним классом без своего поля `publicUrl`.
+- п. 4 исправлено: тест с `Host` стал обычным `@Test` с одним значением `evil.example`.
+- п. 5 не исправлено, потому что тесты ловят поломки разных фильтров: без `PublicAddressFilter` падает тест с `Host`, а тест с `Forwarded` и `X-Forwarded-Host` защищает фильтр `removeOnly`, иначе шлюз дописал бы адрес клиента к своему. Раздельные тесты сразу показывают, какой фильтр сломан.
+- п. 6 исправлено: в комментарии осталась первая фраза.
+- п. 7 исправлено: комментарий удалён.
+- После правок `./mvnw verify` → BUILD SUCCESS, тестов 241 (students 5 + 219, reports 7, gateway 10), упало 0. С отключённым бином `PublicAddressFilter` падают оба теста про адрес.
+- Раздела «Исправления по ревью» в `tasks.md` нет: активного изменения OpenSpec у ветки нет, она чинит код под действующее требование api-gateway «Ссылки в ответах ведут на шлюз».
